@@ -1,0 +1,13 @@
+.DS_Store
+bin/
+obj/
+
+
+HW2_grading/
+HW2_grading.tar
+
+testcase/public2.txt
+testcase/public3.txt
+testcase/public4.txt
+testcase/public5.txt
+testcase/public6.txt
