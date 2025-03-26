@@ -2,14 +2,13 @@
 #include <vector>
 #include <algorithm>
 
-
 #define num_sets 2
 
 void Partition::initial_partition()
 {
     std::sort(input->cells.begin(), input->cells.end(),
               [](Cell *a, Cell *b)
-              { return a->sizeA > b->sizeA; });
+              { return a->sizes[0] > b->sizes[0]; });
     int toggle = 0;
     for (auto it : input->cells)
     {
@@ -44,16 +43,16 @@ void Partition::update_allNets(Input *input)
             if (cell->set_no) // use set one to calc
                 count += cell->set_no;
         }
-        net->pair_numCells = {len_cells - count, count}; 
-        // net update: isCut , is Critical 
+        net->pair_numCells = {len_cells - count, count};
+        // net update: isCut , is Critical
         // if (count == 0 || count == len_cells || count == 1 || count == len_cells - 1)
         //     net->isCritical = 1;
-        if (count ==0 || count == len_cells)
+        if (count == 0 || count == len_cells)
         {
             net->iscut = 0;
             net->isCritical = 1;
         }
-        else if (count ==1 || count == len_cells -1)
+        else if (count == 1 || count == len_cells - 1)
         {
             net->iscut = 1;
             net->isCritical = 1;
@@ -105,22 +104,21 @@ void Partition::update_setsCells()
                 sets[i].setCells.emplace_back(cell);
                 if (cell->numNet > sets[i].pMax)
                     sets[i].pMax = cell->numNet;
+                if (cell->gain > sets[i].maxGain)
+                    sets[i].maxGain = cell->gain;
+                // update set's accumulated area
+                sets[i].setArea += cell->sizes[i];
                 // maintain bucket
                 if (!sets[i].bucketlist[cell->gain])
                 {
                     sets[i].bucketlist[cell->gain] = new std::list<Cell *>();
                 }
-
                 sets[i].bucketlist[cell->gain]->push_front(cell);
             }
         }
     }
     // std::cout << sets[0].pMax << ' ' << sets[1].pMax << std::endl;
 }
-
-
-
-
 
 void Partition::printcheck_P()
 {
@@ -142,6 +140,7 @@ void Partition::printcheck_sets()
         std::cout << "\n";
         // print the bucket
         std::cout << "pMax: " << sets[i].pMax << "\n";
+        std::cout << "total Area/ set usedArea: " << sets[i].totalArea << ' ' << sets[i].setArea << "\n";
         std::cout << "Bucketlist:\n";
 
         for (int gain = -sets[i].pMax; gain <= sets[i].pMax; ++gain)

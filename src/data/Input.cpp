@@ -136,8 +136,8 @@ void Input::printcheckInput()
     for (auto c : cells)
     {
         std::cout << "Cell " << c->name
-                  << ": sizeA=" << c->sizeA
-                  << ", sizeB=" << c->sizeB
+                  << ": sizeA=" << c->sizes[0]
+                  << ", sizeB=" << c->sizes[1]
                   << ", numNets=" << c->numNet
                   << ", setNo=" << c->set_no
                   << ", gain=" << c->gain
@@ -183,8 +183,8 @@ void Input::printcheckInput_cell()
     for (auto c : cells)
     {
         std::cout << "Cell " << c->name
-                  << ": sizeA=" << c->sizeA
-                  << ", sizeB=" << c->sizeB
+                  << ": sizeA=" << c->sizes[0]
+                  << ", sizeB=" << c->sizes[1]
                   << ", numNets=" << c->numNet
                   << ", setNo=" << c->set_no
                   << ", gain=" << c->gain

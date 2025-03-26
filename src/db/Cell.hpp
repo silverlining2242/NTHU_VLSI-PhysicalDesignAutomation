@@ -10,7 +10,8 @@ public:
     std::string name;
     std::vector<Net *> nets;
     int set_no;
-    int sizeA, sizeB;
+    std::vector<int> sizes;
+    // int sizeA, sizeB;
     int numNet = 0;
     int gain = 0;
     bool locked;

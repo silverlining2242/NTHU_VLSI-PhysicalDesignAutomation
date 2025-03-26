@@ -12,16 +12,18 @@ class Set
 public:
     int setNo;
     int numCells;
-    int totalArea;
+    float totalArea;
+    int setArea;
     std::vector<Cell *> setCells;
-    int pMax;                                                // = max netnum of the cells
-    std::unordered_map<int, std::list<Cell *> *> bucketlist; //as len and idx of vector might change
+    int pMax; // = max netnum of the cells
+    int maxGain;                                            
+    std::unordered_map<int, std::list<Cell *> *> bucketlist; // as len and idx of vector might change
 
     Set() = default;
-    Set(Input *input) : input(input) {} // get the input data
+    Set(Input *input, int setNo);
 
     // for bucket operate
-    Cell* get_MaxGainCell();
+    Cell *get_MaxGainCell();
     // void init_bucket();
     // void insertNode();
     // void insertNode(Cell *cell);
@@ -31,8 +33,8 @@ public:
     {
         for (auto &[gain, listPtr] : bucketlist)
         {
-            delete listPtr; 
+            delete listPtr;
         }
-        bucketlist.clear(); 
+        bucketlist.clear();
     }
 };
