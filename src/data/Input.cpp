@@ -22,7 +22,6 @@ void Input::parseInputFile(const std::string &filename)
 
     std::string line;
     std::string currentTech;
-    int techCount = 0;
 
     while (std::getline(infile, line))
     {
@@ -31,7 +30,7 @@ void Input::parseInputFile(const std::string &filename)
         iss >> word;
         if (word == "NumTechs")
         {
-            iss >> techCount;
+            iss >> num_TotalTechs;
         }
         else if (word == "Tech")
         {
@@ -111,24 +110,37 @@ void Input::parseInputFile(const std::string &filename)
         }
     }
 
+    // store the # of nets for each cell
+
+    for (int i = 0; i < num_TotalCells; i++)
+    {
+        cells[i]->numNet = cells[i]->nets.size();
+    }
     /*delete the two map to free memory space*/
+    freeInputMapHash();
+}
+
+void Input::freeInputMapHash()
+{
     libCellSizes.clear();
     libCellSizes.rehash(0); // release hash table memory
     cellMap.clear();
     cellMap.rehash(0);
 }
 
-void Input::printSummary()
+void Input::printcheckInput()
 {
     std::cout << "Parsed " << cells.size() << " cells and " << nets.size() << " nets.\n\n";
 
-    // Print cell info with connected nets
+    std::cout << "\n---- Cell info ----\n";
     for (auto c : cells)
     {
         std::cout << "Cell " << c->name
                   << ": sizeA=" << c->sizeA
                   << ", sizeB=" << c->sizeB
-                  << ", numNets=" << c->nets.size()
+                  << ", numNets=" << c->numNet
+                  << ", setNo=" << c->set_no
+                  << ", gain=" << c->gain
                   << ", nets={ ";
 
         for (auto net : c->nets)
@@ -138,26 +150,50 @@ void Input::printSummary()
         std::cout << "}\n";
     }
 
-    std::cout << "\n";
-
-    // Print net info with connected cells
+    std::cout << "\n---- Net info ----\n";
     for (auto n : nets)
     {
         std::cout << "Net " << n->name
                   << ": numCells=" << n->cells.size()
+                  << ": netWt=" << n->netWt
+                  << ": iscut=" << n->iscut
+                  << ": isCritical=" << n->isCritical
+                  << ": pair=" << n->pair_numCells.first << ' ' << n->pair_numCells.second
                   << ", cells={ ";
 
         for (auto cell : n->cells)
         {
-            std::cout << cell->name << " ";
+            std::cout << cell->name << '(' << cell->set_no << ')' << " ";
         }
         std::cout << "}\n";
     }
 
-    std::cout << "\nDie info:\n";
+    std::cout << "\n---- Die info ----\n";
     std::cout << "  Die size: " << die_w << " x " << die_h << "\n";
     std::cout << "  DieA utilization: " << utilize_A << "\n";
     std::cout << "  DieB utilization: " << utilize_B << "\n";
     std::cout << "  Total cells: " << num_TotalCells << "\n";
     std::cout << "  Total nets: " << num_TotalNets << "\n";
+    std::cout << "  Total techs: " << num_TotalTechs << "\n";
+}
+
+void Input::printcheckInput_cell()
+{
+    std::cout << "\n---- Cell info ----\n";
+    for (auto c : cells)
+    {
+        std::cout << "Cell " << c->name
+                  << ": sizeA=" << c->sizeA
+                  << ", sizeB=" << c->sizeB
+                  << ", numNets=" << c->numNet
+                  << ", setNo=" << c->set_no
+                  << ", gain=" << c->gain
+                  << ", nets={ ";
+
+        for (auto net : c->nets)
+        {
+            std::cout << net->name << " ";
+        }
+        std::cout << "}\n";
+    }
 }
