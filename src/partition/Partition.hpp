@@ -11,17 +11,19 @@ class Partition
 public:
     std::vector<Set> sets; // create the sets inside the p class
     int totalCutsize;
+    int curr_setsMaxGain;
     // func
 
     Partition(Input *input) : input(input)
     {
+        totalCutsize = curr_setsMaxGain = 0;
         // sets.resize(2);
         for (int i = 0; i < 2; i++)
             //     sets[i].setNo = i;
             sets.emplace_back(input, i);
 
-        sets[0].totalArea = input->die_h * input->die_w * input->utilize_A/ 100;
-        sets[1].totalArea = input->die_h * input->die_w * input->utilize_B/ 100;
+        sets[0].totalArea = input->die_h * input->die_w * input->utilize_A / 100;
+        sets[1].totalArea = input->die_h * input->die_w * input->utilize_B / 100;
     }
 
     void initial_partition(); // each cell assigned to the set
@@ -37,16 +39,18 @@ public:
     /*sets*/
     void update_setsCells();
 
+    /*partition operate*/
+    int check_setArea(Cell *tomove_cell);
+    Cell *get_baseCell();
+
+    void update_Gain(Cell *base_cell); // update gain after select the base_cell
+
     /*destructor*/
     ~Partition()
     {
     }
 
-    //
-    int get_maxGainCell();
-    int get_maxGainValue();
-
-    bool check_setArea();
+    /*printcheck*/
 
     void printcheck_P();
     void printcheck_sets();

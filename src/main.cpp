@@ -36,14 +36,11 @@ int main(int argc, char *argv[])
     // with gain, put cell in sets, and update set's bucket
     p.update_setsCells();
 
-    // 4. 
-
-    // select the base cell from two bucket (also check area size)
-
-
-
-
-
+    // 4. get the base cell (also check area size)
+    Cell *base_cell = p.get_baseCell();
+    std::cout << base_cell->name << "<-base cell\n";
+    // 5. update_gain
+    
 
 
     // 3.final get the total cut

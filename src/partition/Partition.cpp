@@ -29,6 +29,7 @@ int Partition::update_isCut(Net *net)
     // int val = (orval != andval) ? 1 : 0;
     // net->iscut = val;
     // return val;
+    return 0;
 }
 
 void Partition::update_allNets(Input *input)
@@ -45,8 +46,6 @@ void Partition::update_allNets(Input *input)
         }
         net->pair_numCells = {len_cells - count, count};
         // net update: isCut , is Critical
-        // if (count == 0 || count == len_cells || count == 1 || count == len_cells - 1)
-        //     net->isCritical = 1;
         if (count == 0 || count == len_cells)
         {
             net->iscut = 0;
@@ -102,6 +101,7 @@ void Partition::update_setsCells()
             {
                 // push cell* to the set
                 sets[i].setCells.emplace_back(cell);
+                // update sets' pMax and maxGain
                 if (cell->numNet > sets[i].pMax)
                     sets[i].pMax = cell->numNet;
                 if (cell->gain > sets[i].maxGain)
@@ -119,7 +119,63 @@ void Partition::update_setsCells()
     }
     // std::cout << sets[0].pMax << ' ' << sets[1].pMax << std::endl;
 }
+int Partition::check_setArea(Cell *tomove_cell)
+{
+    // check if move to the other set has space
+    int add_area = tomove_cell->sizes[tomove_cell->set_no];
+    return (sets[tomove_cell->set_no ^ 1].setArea + add_area <= sets[tomove_cell->set_no ^ 1].totalArea) ? 1 : 0;
+    // get the base cell from the bucket
+}
 
+Cell *Partition::get_baseCell()
+{
+    Cell *base_cell;
+    int bothPmax, big_setno = 0;
+    if (sets[0].pMax >= sets[1].pMax)
+    {
+        bothPmax = sets[0].pMax;
+        big_setno = 0;
+    }
+    else
+    {
+        bothPmax = sets[1].pMax;
+        big_setno = 1;
+    }
+    for (int i = bothPmax; i >= -bothPmax; i--)
+    {
+        auto &set = sets[big_setno];
+        auto list = set.bucketlist.find(i); // find() return unordermap pair key + value
+        // check pair exist in bucketlist -> check list<cell*> exist -> check what the list point is not empty
+        if (list != set.bucketlist.end() && list->second && !list->second->empty())
+        {
+            for (Cell *cell : *list->second)
+            {
+                if (check_setArea(cell))
+                    return cell;
+            }
+            continue;
+        }
+
+        // Try the other set
+        int alt_setno = big_setno ^ 1;
+        auto &alt_set = sets[alt_setno];
+        auto list_op = alt_set.bucketlist.find(i);
+
+        if (list_op != alt_set.bucketlist.end() && list_op->second && !list_op->second->empty())
+        {
+            big_setno = alt_setno; // flip
+            i++;                   // stay at same gain level
+            continue;
+        }
+    }
+    return nullptr;
+}
+
+void Partition::update_Gain(Cell *base_cell)
+{
+}
+
+/*printcheck*/
 void Partition::printcheck_P()
 {
     std::cout << "---print the partition--- \n";
@@ -143,7 +199,7 @@ void Partition::printcheck_sets()
         std::cout << "total Area/ set usedArea: " << sets[i].totalArea << ' ' << sets[i].setArea << "\n";
         std::cout << "Bucketlist:\n";
 
-        for (int gain = -sets[i].pMax; gain <= sets[i].pMax; ++gain)
+        for (int gain = sets[i].pMax; gain >= -sets[i].pMax; gain--)
         {
             auto it = sets[i].bucketlist.find(gain);
             if (it != sets[i].bucketlist.end() && it->second)
