@@ -1,7 +1,6 @@
 #pragma once
 #include "../data/Input.hpp"
 #include "../data/Set.hpp"
-#include "../data/Output.hpp"
 #include <vector>
 
 class Partition
@@ -37,10 +36,13 @@ public:
     void update_allCellsGain(Input *input);
 
     /*sets*/
-    void update_setsCells();
+    // void update_setsCells();
+
 
     /*partition operate*/
-    int check_setArea(Cell *tomove_cell);
+    void CellAddToSet(Cell *cell, int setno);
+    int check_addArea(Cell *add_cell, int set_no);
+    int check_moveArea(Cell *tomove_cell);
     Cell *get_baseCell();
 
     void update_Gain(Cell *base_cell); // update gain after select the base_cell

@@ -1,0 +1,15 @@
+--How to Compile
+$ cd HW2/src
+$ make
+
+An executable file "hw2" will be generated in "HW2/bin".
+
+--How to clean executable HW2/bin/hw2 and obj/*
+$ make clean
+
+--How to Run
+Make sure in src as current directory
+$ ./hw2 <path/txt file> <path/outfile>
+
+e.g 
+$ ../bin/hw2 ../testcase/public3.txt ../output/public3.out; 

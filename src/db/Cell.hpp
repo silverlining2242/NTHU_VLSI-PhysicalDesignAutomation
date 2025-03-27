@@ -12,11 +12,11 @@ public:
     int set_no;
     std::vector<int> sizes;
     // int sizeA, sizeB;
-    int numNet = 0;
-    int gain = 0;
-    bool locked;
+    int numNet;
+    int gain;
+    int locked;
 
-    Cell *prev, *next;
+    // Cell *prev, *next;
 
     Cell();
     Cell(const std::string &name, int sizeA, int sizeB); //*reference &name to avoid copy!

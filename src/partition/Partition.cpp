@@ -6,14 +6,30 @@
 
 void Partition::initial_partition()
 {
-    std::sort(input->cells.begin(), input->cells.end(),
-              [](Cell *a, Cell *b)
-              { return a->sizes[0] > b->sizes[0]; });
-    int toggle = 0;
-    for (auto it : input->cells)
+    // sort by net->weight
+    std::sort(input->nets.begin(), input->nets.end(), [](Net *a, Net *b)
+              { return a->netWt > b->netWt; });
+    int setno = (input->utilize_A > input->utilize_B) ? 0 : 1;
+    for (auto net : input->nets)
     {
-        it->set_no = toggle;
-        toggle ^= 1;
+        std::sort(net->cells.begin(), net->cells.end(), [](Cell *a, Cell *b)
+                  { return a->sizes[0] > b->sizes[0]; });
+        for (auto cell : net->cells)
+        {
+            if (cell->set_no != -1)
+                continue;
+            if (check_addArea(cell, setno))
+            {
+                CellAddToSet(cell, setno);
+                // setno ^= 1; // flip
+            }
+            else if (check_addArea(cell, !setno))
+            {
+                CellAddToSet(cell, !setno);
+                // cell->set_no = !setno;
+                // sets[!setno].setArea += cell->sizes[!setno];
+            }
+        }
     }
 }
 /*net*/
@@ -91,39 +107,35 @@ void Partition::update_allCellsGain(Input *input)
     }
 }
 
-void Partition::update_setsCells()
+void Partition::CellAddToSet(Cell *cell, int setno) // after check area valid //void Partition::update_setsCells()
 {
-    for (auto cell : input->cells)
+    // update cell's set.no
+    cell->set_no = setno;
+    // update sets' pMax and maxGain
+    if (cell->numNet > sets[setno].pMax)
+        sets[setno].pMax = cell->numNet;
+    if (cell->gain > sets[setno].maxGain)
+        sets[setno].maxGain = cell->gain;
+    // update set's accumulated area -> **update while adding in init_part
+    sets[setno].setArea += cell->sizes[setno];
+    // maintain bucket
+    sets[setno].setCells.emplace_back(cell); // push to the sets
+    if (!sets[setno].bucketlist[cell->gain])
     {
-        for (int i = 0; i < num_sets; i++) // for each buckt
-        {
-            if (cell->set_no == i)
-            {
-                // push cell* to the set
-                sets[i].setCells.emplace_back(cell);
-                // update sets' pMax and maxGain
-                if (cell->numNet > sets[i].pMax)
-                    sets[i].pMax = cell->numNet;
-                if (cell->gain > sets[i].maxGain)
-                    sets[i].maxGain = cell->gain;
-                // update set's accumulated area
-                sets[i].setArea += cell->sizes[i];
-                // maintain bucket
-                if (!sets[i].bucketlist[cell->gain])
-                {
-                    sets[i].bucketlist[cell->gain] = new std::list<Cell *>();
-                }
-                sets[i].bucketlist[cell->gain]->push_front(cell);
-            }
-        }
+        sets[setno].bucketlist[cell->gain] = new std::list<Cell *>();
     }
-    // std::cout << sets[0].pMax << ' ' << sets[1].pMax << std::endl;
+    sets[setno].bucketlist[cell->gain]->push_front(cell);
 }
-int Partition::check_setArea(Cell *tomove_cell)
+
+int Partition::check_addArea(Cell *add_cell, int set_no) // new add to "set_no"
+{
+    return (add_cell->sizes[set_no] + sets[set_no].setArea <= sets[set_no].totalArea);
+}
+int Partition::check_moveArea(Cell *tomove_cell)
 {
     // check if move to the other set has space
     int add_area = tomove_cell->sizes[tomove_cell->set_no];
-    return (sets[tomove_cell->set_no ^ 1].setArea + add_area <= sets[tomove_cell->set_no ^ 1].totalArea) ? 1 : 0;
+    return (sets[!tomove_cell->set_no].setArea + add_area <= sets[!tomove_cell->set_no].totalArea) ? 1 : 0;
     // get the base cell from the bucket
 }
 
@@ -150,14 +162,14 @@ Cell *Partition::get_baseCell()
         {
             for (Cell *cell : *list->second)
             {
-                if (check_setArea(cell))
+                if (check_moveArea(cell))
                     return cell;
             }
             continue;
         }
 
         // Try the other set
-        int alt_setno = big_setno ^ 1;
+        int alt_setno = !big_setno;
         auto &alt_set = sets[alt_setno];
         auto list_op = alt_set.bucketlist.find(i);
 
@@ -173,6 +185,64 @@ Cell *Partition::get_baseCell()
 
 void Partition::update_Gain(Cell *base_cell)
 {
+    std::vector<Net *> &nets = base_cell->nets;
+    int F_setno = base_cell->set_no;
+    int T_setno = !F_setno;
+    /*actual move the cell and lock it*/
+    base_cell->locked = 1;
+
+    for (auto net : nets)
+    {
+        if (net->isCritical) // only check critical net
+        {
+            int F_n, T_n = 0;
+            if (F_setno)
+            {
+                F_n = net->pair_numCells.second;
+                T_n = net->pair_numCells.first;
+            }
+            else
+            {
+                F_n = net->pair_numCells.first;
+                T_n = net->pair_numCells.second;
+            }
+            /*before move-> update gain */
+            if (T_n == 0)
+            {
+                // increment gains of all free cells on n
+                for (auto cell : net->cells)
+                {
+                    if (!cell->locked)
+                    {
+                        cell->gain++;
+                        // update the bucket
+                    }
+                }
+            }
+            else if (T_n == 1)
+            {
+                // decrement gain of the only T cell on n, if it is free
+                if (!net->cells[0]->locked)
+                    net->cells[0]->gain--;
+            }
+            /*actually move the base_cell*/
+            F_n--;
+            T_n++;
+            net->pair_numCells = {F_n, T_n};
+            base_cell->set_no = !base_cell->set_no;
+
+            /*after move-> update gain */
+            if (F_n == 0)
+            {
+                // decrement gains of all free cells on n
+                // if (!net->cells)
+            }
+            else if (F_n == 1)
+            {
+                // increment gain of the only F cell on n, if it is free
+            }
+        }
+    }
 }
 
 /*printcheck*/

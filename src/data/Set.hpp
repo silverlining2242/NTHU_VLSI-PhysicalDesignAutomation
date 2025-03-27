@@ -13,7 +13,7 @@ public:
     int setNo;
     int numCells;
     float totalArea;
-    int setArea;
+    float setArea;
     std::vector<Cell *> setCells;
     int pMax; // = max netnum of the cells
     int maxGain;                                            
