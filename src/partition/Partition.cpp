@@ -1,53 +1,95 @@
 #include "Partition.hpp"
 #include <vector>
 #include <algorithm>
+#include <random>
 
 #define num_sets 2
 
 void Partition::initial_partition()
 {
-    // sort by net->weight
-    std::sort(input->nets.begin(), input->nets.end(), [](Net *a, Net *b)
-              { return a->netWt > b->netWt; });
-    int setno = (input->utilize_A > input->utilize_B) ? 0 : 1;
-    for (auto net : input->nets)
+    // 1. Shuffle cells for fairness
+    std::random_device rd;
+    std::mt19937 g(rd());
+    std::shuffle(input->cells.begin(), input->cells.end(), g);
+
+    std::vector<Cell *> temp; // unplaced cells
+
+    // 2. Try direct placement based on area ratio
+    for (auto cell : input->cells)
     {
-        std::sort(net->cells.begin(), net->cells.end(), [](Cell *a, Cell *b)
-                  { return a->sizes[0] > b->sizes[0]; });
-        for (auto cell : net->cells)
+        int a_fit = check_addArea(cell, 0);
+        int b_fit = check_addArea(cell, 1);
+
+        if (a_fit && b_fit)
         {
-            if (cell->set_no != -1)
-                continue;
-            if (check_addArea(cell, setno))
+            // Prefer smaller relative size
+            int prefer = (float(cell->sizes[0]) / sets[0].setArea <
+                          float(cell->sizes[1]) / sets[1].setArea)
+                             ? 0
+                             : 1;
+            CellAddToSet(cell, prefer);
+        }
+        else if (a_fit)
+            CellAddToSet(cell, 0);
+        else if (b_fit)
+            CellAddToSet(cell, 1);
+        else
+            temp.push_back(cell); // deal with later
+    }
+
+    // 3. Try to place remaining cells by swapping
+    for (auto cell : temp)
+    {
+        bool placed = false;
+
+        for (int target = 0; target <= 1 && !placed; ++target)
+        {
+            for (int i = 0; i < sets[target].setCells.size(); ++i)
             {
-                CellAddToSet(cell, setno);
-                // setno ^= 1; // flip
-            }
-            else if (check_addArea(cell, !setno))
-            {
-                CellAddToSet(cell, !setno);
-                // cell->set_no = !setno;
-                // sets[!setno].setArea += cell->sizes[!setno];
+                Cell *cand = sets[target].setCells[i];
+                int gain_space = cand->sizes[target];
+                int need_space = cell->sizes[target];
+
+                if (gain_space >= need_space)
+                {
+                    int other = !target;
+                    if (check_addArea(cand, other))
+                    {
+                        // swap
+                        // sets[target].setArea -= cand->sizes[target]; //* change - to +
+                        sets[target].setArea += cand->sizes[target];
+                        sets[target].setCells.erase(sets[target].setCells.begin() + i);
+                        cand->set_no = -1; // mark unplaced
+                        CellAddToSet(cand, other);
+                        CellAddToSet(cell, target);
+                        placed = true;
+                        break;
+                    }
+                }
             }
         }
+
+        // 4. Fallback: force assign to least used
+        if (!placed)
+        {
+            int fallback = (sets[0].setArea <= sets[1].setArea) ? 0 : 1;
+            CellAddToSet(cell, fallback);
+        }
     }
+
+    // 5. Verify
+    int missing = 0;
+    for (auto cell : input->cells)
+    {
+        if (cell->set_no == -1)
+            missing++;
+    }
+    std::cout << "missing " << missing << " cells.\n";
+    // std::cout << temp.size() << "this is check missing size\n";
+    std::cout << "set left space : " << sets[0].setArea << ' ' << sets[1].setArea << "\n";
+    std::cout << "total left space: " << sets[0].totalArea << ' ' << sets[1].totalArea << "\n";
 }
 /*net*/
-int Partition::update_isCut(Net *net)
-{
-    // int orval = 0, andval = 1;
-    // // can be auto-vectorizecd by compiler, as no branching
-    // for (auto cell : net->cells) // 1 1 1 -> or is 1 and is 1, 0 0 0 or=0 and = 0/ 0 1 0 or is 1 and is 0
-    // {
-    //     orval |= cell->set_no;
-    //     andval &= cell->set_no;
-    // }
-    // int val = (orval != andval) ? 1 : 0;
-    // net->iscut = val;
-    // return val;
-    return 0;
-}
-
 void Partition::update_allNets(Input *input)
 {
     for (auto net : input->nets)
@@ -71,6 +113,10 @@ void Partition::update_allNets(Input *input)
         {
             net->iscut = 1;
             net->isCritical = 1;
+        }
+        else
+        {
+            net->iscut = 1;
         }
     }
 }
@@ -104,7 +150,15 @@ void Partition::update_allCellsGain(Input *input)
             else if (net->pair_numCells.first == 0 && cell->set_no == 1)
                 cell->gain--;
         }
+        // bucket manage
+        int setno = cell->set_no;
+        if (!sets[setno].bucketlist[cell->gain])
+        {
+            sets[setno].bucketlist[cell->gain] = new std::list<Cell *>();
+        }
+        sets[setno].bucketlist[cell->gain]->push_front(cell);
     }
+
 }
 
 void Partition::CellAddToSet(Cell *cell, int setno) // after check area valid //void Partition::update_setsCells()
@@ -117,19 +171,20 @@ void Partition::CellAddToSet(Cell *cell, int setno) // after check area valid //
     if (cell->gain > sets[setno].maxGain)
         sets[setno].maxGain = cell->gain;
     // update set's accumulated area -> **update while adding in init_part
-    sets[setno].setArea += cell->sizes[setno];
-    // maintain bucket
+    sets[setno].setArea -= cell->sizes[setno];
+    // push toe sets cell
     sets[setno].setCells.emplace_back(cell); // push to the sets
-    if (!sets[setno].bucketlist[cell->gain])
-    {
-        sets[setno].bucketlist[cell->gain] = new std::list<Cell *>();
-    }
-    sets[setno].bucketlist[cell->gain]->push_front(cell);
+    // if (!sets[setno].bucketlist[cell->gain])
+    // {
+    //     sets[setno].bucketlist[cell->gain] = new std::list<Cell *>();
+    // }
+    // sets[setno].bucketlist[cell->gain]->push_front(cell);
 }
 
 int Partition::check_addArea(Cell *add_cell, int set_no) // new add to "set_no"
 {
-    return (add_cell->sizes[set_no] + sets[set_no].setArea <= sets[set_no].totalArea);
+    return (sets[set_no].setArea - add_cell->sizes[set_no] >= 0);
+    // return (add_cell->sizes[set_no] + sets[set_no].setArea <= sets[set_no].totalArea);
 }
 int Partition::check_moveArea(Cell *tomove_cell)
 {

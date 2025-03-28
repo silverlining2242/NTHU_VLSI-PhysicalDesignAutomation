@@ -23,6 +23,9 @@ public:
 
         sets[0].totalArea = input->die_h * input->die_w * input->utilize_A / 100;
         sets[1].totalArea = input->die_h * input->die_w * input->utilize_B / 100;
+
+        sets[0].setArea = sets[0].totalArea;
+        sets[1].setArea = sets[1].totalArea;
     }
 
     void initial_partition(); // each cell assigned to the set
@@ -37,7 +40,6 @@ public:
 
     /*sets*/
     // void update_setsCells();
-
 
     /*partition operate*/
     void CellAddToSet(Cell *cell, int setno);

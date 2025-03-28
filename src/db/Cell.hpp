@@ -10,7 +10,7 @@ public:
     std::string name;
     std::vector<Net *> nets;
     int set_no;
-    std::vector<int> sizes;
+    std::vector<float> sizes;
     // int sizeA, sizeB;
     int numNet;
     int gain;

@@ -27,12 +27,12 @@ int main(int argc, char *argv[])
     Input data;
     data.parseInputFile(inputFile);
 
-    std::cout << data.cells.size() << "check\n";
+    std::cout << data.cells.size() << "(num cells)check in main\n";
 
     // // 1. init partition, and init sets
 
     Partition p(&data);
-    p.initial_partition(); // cells updated all its setno
+    p.initial_partition(); // cells updated all its setno, bucket and set update
 
     // // 2. after init partition
     // // update net's iscritical, iscut,  <pair> <no.cell in set0, no.cell in set1>
@@ -40,7 +40,7 @@ int main(int argc, char *argv[])
 
     // // 3. init gain
     // // update all cells's gain
-    p.update_allCellsGain(&data);
+    // p.update_allCellsGain(&data);
 
     // // with gain, put cell in sets, and update set's bucket
     // p.update_setsCells();
@@ -54,13 +54,11 @@ int main(int argc, char *argv[])
     p.calc_totalCutsize(&data);
 
     /*print check*/
-    float final_uA = p.sets[0].setArea / p.sets[0].totalArea;
-    float final_uB = p.sets[1].setArea / p.sets[1].totalArea;
-    std::cout << "utilize ratio: " << final_uA << ' ' << final_uB << "\n";
+    p.printcheck_P();
 #ifdef PRINT
     data.printcheckInput();
     p.printcheck_sets();
-    p.printcheck_P();
+    
 #endif
 
     /*FM */
