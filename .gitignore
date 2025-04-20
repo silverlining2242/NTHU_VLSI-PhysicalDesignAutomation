@@ -1,0 +1,9 @@
+.DS_Store
+bin/
+obj/
+output/
+backup-temp/
+console*.sh
+
+HW3_grading.tar
+HW3.tar
