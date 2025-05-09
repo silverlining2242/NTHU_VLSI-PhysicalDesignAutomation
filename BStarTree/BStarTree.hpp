@@ -106,6 +106,14 @@ public:
 /**
  * @brief The node structure of the B*-tree
  */
+enum NodeType
+{
+    BLOCK = 0,
+    SYMGROUP = 1,
+    SYMG_PAIR = 2,
+    SYMG_SELF = 3
+
+};
 template <typename T>
 struct Node
 {
@@ -114,8 +122,10 @@ struct Node
 
     T x, y;
     T width, height;
+    T w_origin, h_origin;
     Node *lchild, *rchild;
     int type; // 0: blocks 1: sysGroup 2: sysGroup-pair 3: sysGroup-self
+    int idx;
     //* ADD:
     Block *block_N;
     SymGroup *symGroup_N;
@@ -131,12 +141,12 @@ struct Node
         width = 0, height = 0;
         lchild = nullptr, rchild = nullptr;
         type = type_;
-        if (type == 0 || type == 2 || type == 3) // 
+        if (type == NodeType::BLOCK || type == NodeType::SYMG_PAIR || type == NodeType::SYMG_SELF) // block: 0/ inside each symgroup, treat half of them are block (2: pair, 3: self)
         {
             this->block_N = block_N;
             this->symGroup_N = nullptr;
         }
-        else if (type == 1)
+        else if (type == NodeType::SYMGROUP) // the node is a symgropu
         {
             this->block_N = nullptr;
             this->symGroup_N = symGroup_N;
@@ -246,4 +256,9 @@ public:
         auto [width, height] = getWidthHeight(root);
         return width * height;
     }
+    // add
+    // auto [width, height] getWH()
+    // {
+    //     return getWidthHeight(root);
+    // }
 };

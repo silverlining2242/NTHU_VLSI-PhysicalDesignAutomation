@@ -61,6 +61,8 @@ void InOutput::parseInputFile(const std::string &filename)
             int numSG;
             iss >> nameSG >> numSG;
             SymGroup *symgroup = new SymGroup(nameSG, numSG);
+            int cnt_self = 0;
+            int est_len = 0; // estimiate (worse case) of symgroup's width = height
             for (int i = 0; i < numSG; i++)
             {
                 std::getline(infile, line);
@@ -77,20 +79,24 @@ void InOutput::parseInputFile(const std::string &filename)
                 if (temp == "SymPair")
                 {
                     block2 = blockMap[name_blk2];
-                    block2->type = 1;
+                    block2->type = 1; // block type is pair
                 }
                 else
                 {
+                    cnt_self++;
                     block2 = blockMap[name_blk1];
-                    block2->type = 2;
+                    block2->type = 2; // block type is self
                 }
                 symgroup->symblocks.emplace_back(block1, block2);
+                est_len += std::max(block1->w, block1->h);
                 // remove the sym group's item from the data->blocks
                 data->blocks.erase(std::remove(data->blocks.begin(), data->blocks.end(), block1), data->blocks.end());
                 if (temp == "SymPair")
                     data->blocks.erase(std::remove(data->blocks.begin(), data->blocks.end(), block2), data->blocks.end());
             }
-                
+            symgroup->num_self = cnt_self;
+            symgroup->w_max = est_len;
+            symgroup->h_max = est_len;
             data->symgroups.push_back(symgroup);
         }
         // num_blocks update to only store the blocks not in symgroup
@@ -140,17 +146,11 @@ void InOutput::printcheck_input()
     std::cout << "after parse check numBlocks/ symgroups: " << data->blocks.size() << " " << data->symgroups.size() << "\n";
     for (int i = 0; i < data->num_symGroups; i++)
     {
-        std::cout << data->symgroups[i]->name << "\n";
+        std::cout << data->symgroups[i]->name << "---is the " << i << "-th symgroups : " << data->symgroups[i]->num_blkspair << " pairs,  (# pair , # self): ( " << data->symgroups[i]->num_blkspair - data->symgroups[i]->num_self << " , " << data->symgroups[i]->num_self << " )\n";
         int size = data->symgroups[i]->symblocks.size();
-        int sympair = 0, symself = 0;
         for (int j = 0; j < size; j++)
         {
             std::cout << data->symgroups[i]->symblocks[j].first->name << " " << data->symgroups[i]->symblocks[j].second->name << "\n";
-            if (data->symgroups[i]->symblocks[j].first == data->symgroups[i]->symblocks[j].second)
-                symself++;
-            else
-                sympair++;
         }
-        std::cout << "---above is the " << i << "-th symgroups : " << data->symgroups[i]->num_blkspair << "   (# pair , # self): ( " << sympair << ", " << symself << " )\n";
     }
 }

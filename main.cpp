@@ -26,10 +26,10 @@ int main(int argc, char *argv[])
     InOutput io(&data); 
     io.parseInputFile(inputFile);
     io.printcheck_input();
+    std::cout << "===== parse is done =====\n";
     /* 2. Floorplanning*/
-    std::cout <<"parse is done\n";
     FP fp(&data);
-    fp.floorplanning();
+    fp.floorplanning(10);
 
 
     /* 3. output result*/

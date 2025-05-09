@@ -37,9 +37,10 @@ class SymGroup
 public:
     std::string name;
     int w, h; // final part
-    int w_origin, h_origin;
+    int w_max, h_max;
     int num_blkspair;
     int rotate;
+    int num_self;
     std::pair<int, int> Bcoord; // left-bottom
 
     std::vector<std::pair<Block *, Block *>> symblocks; // if self sym store the same
@@ -49,5 +50,6 @@ public:
     {
         this->num_blkspair = num_blkspair;
         Bcoord = {0, 0};
+        //
     }
 };
