@@ -129,10 +129,10 @@ struct Node
     int idx;
     Block *block_N;
     SymGroup *symGroup_N;
-    Block *block_pair;
+    Block *block_N_mirror;
 
     //
-    Node() : type(-1), x(0), y(0), width(0), height(0), lchild(nullptr), rchild(nullptr), block_N(nullptr), symGroup_N(nullptr), block_pair(nullptr)
+    Node() : type(-1), x(0), y(0), width(0), height(0), lchild(nullptr), rchild(nullptr), block_N(nullptr), symGroup_N(nullptr), block_N_mirror(nullptr)
     {
     }
 
@@ -140,7 +140,7 @@ struct Node
     {
         x = 0, y = 0;
         width = 0, height = 0;
-        lchild = nullptr, rchild = nullptr, block_pair = nullptr;
+        lchild = nullptr, rchild = nullptr, block_N_mirror = nullptr;
         type = type_;
         if (type == NodeType::BLOCK || type == NodeType::SYMG_PAIR || type == NodeType::SYMG_SELF) // block: 0/ inside each symgroup, treat half of them are block (2: pair, 3: self)
         {

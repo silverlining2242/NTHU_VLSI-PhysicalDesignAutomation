@@ -29,8 +29,8 @@ int main(int argc, char *argv[])
     std::cout << "===== parse is done =====\n";
     /* 2. Floorplanning*/
     FP fp(&data);
-    fp.floorplanning(10);
-    // fp.floorplanning_sym(10);
+    // fp.floorplanning(10);
+    fp.floorplanning_sym(10);
     // fp.floorplanning(10);
 
     /* 3. output result*/
