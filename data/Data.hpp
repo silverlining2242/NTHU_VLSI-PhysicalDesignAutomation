@@ -24,5 +24,7 @@ public:
     {
         for (auto b : blocks)
             delete b;
+        for (auto s : symgroups)
+            delete s;
     }
 };

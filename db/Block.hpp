@@ -28,7 +28,7 @@ public:
         rotate = 0;
     }
     //
-    void rotateBlock();
+    void updateRotate();
     void updateBlock(int w, int h, int x, int y);
 };
 

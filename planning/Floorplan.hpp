@@ -6,6 +6,7 @@
 #include <random>
 #include <memory>
 #include <cmath>
+#include <climits>
 
 class FP
 {
@@ -17,38 +18,39 @@ class FP
     BStarTree<int> treeNode;                    // node
     BStarTree<int> treeSym;                     // block within sym
     void preAllocateNodes();
-    std::unordered_map<Node *, int> idxPreMap;  // key: Nodes* , value: idx of currArrs.first(preorder)
+    std::unordered_map<Node *, int> idxPreMap; // key: Nodes* , value: idx of currArrs.first(preorder)
     std::unordered_map<Node *, int> idxInMap;
 
 public:
+    /* regular tree operation */
+    std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> traverseGetArrays(Node *root); // compiler see return value first than FP
+    void getPreorder(Node *node, std::vector<Node *> &out);
+    void getInorder(Node *node, std::vector<Node *> &out);
+
+    /* sym_nodes*/
+    std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> getInitArrays_sym(int idx);
+    std::pair<int, int> perturb_sym(int idx, std::vector<Node *> &preorder, std::vector<Node *> &ineorder, int type, int mode, int id_1, int id_2, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym);
+    int getCost_sym(std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
+    void simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, double T_init, double epsilon, double r, int k, double maxRejectRatio);
+    void floorplanning_sym(int timeLimit);
+    void finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
+
+    /* nodes */
+    // the global variable for nodes operate
     std::vector<Node *> init_preorder, init_inorder;
     int initCost = INT_MAX;
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> bestArrs;
     int bestCost = INT_MAX;
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> currArrs;
-    //
-
-    // tree
-    std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> traverseGetArrays(Node *root); // compiler see return value first than FP
-    void getPreorder(Node *node, std::vector<Node *> &out);
-    void getInorder(Node *node, std::vector<Node *> &out);
-    // Deal with block inside each symGroup
-    void reshapeSymGroups();
-    std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> getInitArrays_sym(int idx);
-
-    // Deal with all nodes
+    // operations
     void getInitArrays();
-    // void buildInitTree();
     std::pair<int, int> perturb(int type, int mode, int id_1, int id_2);
-    
+    void simulatedAnnealing(double T_init, double epsilon, double r, int k, double maxRejectRatio);
+    int getCost();
+    void floorplanning(int timeLimit);
     void finalPlace();
 
-    // SA
-    int getCost();
-    void simulatedAnnealing(double T_init, double epsilon, double r, int k, double maxRejectRatio);
-    void floorplanning(int timeLimit);
-
-    //
+    /* constructer and destructor*/
     FP(Data *data) : data(data)
     {
         preAllocateNodes();
@@ -67,4 +69,3 @@ public:
     void printcheck_NodeArray(std::vector<Node *> &arr);
     void printcheck_NodesAll();
 };
-

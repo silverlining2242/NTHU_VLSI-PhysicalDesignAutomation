@@ -9,6 +9,7 @@
 #include <chrono>
 #include <cassert>
 #include <memory>
+#include <cmath>
 
 void FP::preAllocateNodes()
 {
@@ -54,7 +55,7 @@ void FP::preAllocateNodes()
             if (pair.first != pair.second) // symgroup-pair
             {
                 const auto &block = pair.second;
-                Node *node = new Node(NodeType::SYMG_PAIR, block, nullptr); 
+                Node *node = new Node(NodeType::SYMG_PAIR, block, nullptr);
                 node->setShape(block->w, block->h);
                 sym_nodes.back().emplace_back(node); // .back() to get the last element
             }
@@ -62,8 +63,8 @@ void FP::preAllocateNodes()
             {
                 cnt_self++;
                 const auto &block = pair.second;
-                Node *node = new Node(NodeType::SYMG_SELF, block, nullptr); 
-                node->setShape(block->w, block->h / 2);                     // half the height of symgroup
+                Node *node = new Node(NodeType::SYMG_SELF, block, nullptr);
+                node->setShape(block->w, block->h / 2); // half the height of symgroup
                 sym_nodes.back().emplace_back(node);
             }
             // sort the self to the front
@@ -120,15 +121,193 @@ std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> FP::getInitArrays_sy
 
     return arrs;
 }
-void FP::reshapeSymGroups()
+/* sym group operate*/
+std::pair<int, int> FP::perturb_sym(int idx, std::vector<Node *> &preorder, std::vector<Node *> &inorder, int type, int mode, int id_1, int id_2, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym)
 {
-    int idx = 0;
-    for (auto &symgroup : data->symgroups)
+    int len_self = data->symgroups[idx]->num_self;
+    int len_size = data->symgroups[idx]->num_blkspair;
+    int test = sym_nodes[idx].size();
+    assert(len_size == test && "symgroups and symnodes not aligned\n");
+    // get the index
+    if (mode == 0) // mode=0 get random / mode=1 use argument to revert
     {
-        std::pair<std::vector<Node *>, std::vector<Node *>> arrs = getInitArrays_sym(idx++);
-        treeSym.buildTree(arrs.first, arrs.second); // assign the l, r pointer to each node
-        int area = treeSym.getArea();
+        id_1 = rand() % (len_size - len_self) + len_self; // len_size not included, len_self is included
+        id_2 = rand() % (len_size - len_self) + len_self;
+        while (id_1 == id_2)
+            id_2 = rand() % (len_size - len_self) + len_self;
     }
+
+    // start perturb
+    if (type == 0) // Opt1: rotate a none-self module  (twoArrys not change !)
+    {
+        sym_nodes[idx][id_1]->setShape(sym_nodes[idx][id_1]->height, sym_nodes[idx][id_1]->width); // swap w and h to rotate
+
+        return {id_1, -1};
+    }
+    else if (type == 1) // Opt2: Swap two module
+    {
+        // perform swap of in and pre
+        std::pair<Node *, Node *> temp_PreNode = {preorder[id_1], preorder[id_2]}; // two Node * being swap in pre_order
+        std::swap(preorder[id_1], preorder[id_2]);
+        std::pair<int, int> temp_Inidx = {idxInMap_sym[temp_PreNode.first], idxInMap_sym[temp_PreNode.second]}; // idx in InMap being swap
+        std::swap(inorder[temp_Inidx.first], inorder[temp_Inidx.second]);
+        // update Map
+        idxPreMap_sym[temp_PreNode.first] = id_2;
+        idxPreMap_sym[temp_PreNode.second] = id_1;
+        idxInMap_sym[temp_PreNode.first] = temp_Inidx.second;
+        idxInMap_sym[temp_PreNode.second] = temp_Inidx.first;
+
+        return {id_1, id_2}; // return the index of preorder that changed .
+    }
+    else
+        return {-1, -1};
+}
+int FP::getCost_sym(std::pair<std::vector<Node *>, std::vector<Node *>> &arrs) // build tree and set position and get area !
+{
+    treeSym.buildTree(arrs.first, arrs.second);
+    treeSym.setPosition();
+    int area = treeSym.getArea();
+
+    int cost = area;
+    return cost;
+}
+
+void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, double T_init, double epsilon, double r, int k, double maxRejectRatio)
+{
+    /* arrs is the Currarrs in the argument */
+    int currCost = getCost_sym(arrs);
+    bestArrs = arrs;
+    bestCost = currCost;
+
+    // if (bestCost == 0) // if finding the arbitrary best
+    //     return {bestExpression, bestCost};
+
+    double T = T_init;
+    int MT = 0, uphill = 0, reject = 0;
+    int N = k * sym_nodes[idx].size();
+    // timer
+    double startTime = clock();
+    int timeLimit = 10; // s
+
+    do // For many T
+    {
+        MT = uphill = reject = 0;
+        do // For one T
+        {
+            double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC; // outoftime is in one T
+            if (timeUse > timeLimit)
+            {
+                std::cout << "time up inside SA";
+                return;
+            }
+
+            int type = rand() % 2;
+            std::pair<int, int> idPair = perturb_sym(idx, arrs.first, arrs.second, type, 0, -1, -1, idxPreMap_sym, idxInMap_sym); // arrays perturb currArrays
+
+            ++MT;
+            int newCost = getCost_sym(arrs);
+            // if () // the condition must to reject(not random accept), and change to next T
+            // {
+            //     // revert the change!
+            //     std::pair<int, int> idPair = perturb(type, 1, idPair.first, idPair.second);
+            //     ++reject;
+            //     continue;
+            // }
+
+            int deltaCost = newCost - currCost;
+            if (deltaCost < 0 || static_cast<double>(rand()) / RAND_MAX < exp(-deltaCost / T)) // to accept
+            {
+                // accept bad ans
+                if (deltaCost > 0)
+                    ++uphill;
+                // update currCost
+                currCost = newCost;
+                // update the Best
+                if (currCost < bestCost)
+                {
+                    bestArrs = arrs;
+                    bestCost = currCost;
+                    // if (bestCost == 0) // if finding the arbitrary best
+                    //     return;
+                }
+            }
+            else
+            {
+                // revert the change
+                idPair = perturb_sym(idx, arrs.first, arrs.second, type, 1, idPair.first, idPair.second, idxPreMap_sym, idxInMap_sym);
+                ++reject;
+            }
+        } while (uphill <= N && MT <= 2 * N);
+        T *= r;
+    } while (static_cast<double>(reject) / MT <= maxRejectRatio && T >= epsilon);
+    return;
+}
+void FP::floorplanning_sym(int timeLimit)
+{
+    /*1. set seed and get initial's */
+    int seed = 5487;
+    srand(seed);
+
+    for (size_t idx = 0; idx < sym_nodes.size(); idx++)
+    {
+        // prepare
+        std::pair<std::vector<Node *>, std::vector<Node *>> arrs = getInitArrays_sym(idx); // arr is fur currArrs keep being update
+        std::pair<std::vector<Node *>, std::vector<Node *>> bestArrs = arrs;
+        int initCost = getCost_sym(arrs);
+        int bestCost = INT_MAX;
+
+        // create idxInMap, idxPreMap for each syn_nodes[idx] array
+        std::unordered_map<Node *, int> idxPreMap_sym;
+        std::unordered_map<Node *, int> idxInMap_sym;
+        for (size_t i = 0; i < sym_nodes[idx].size(); i++)
+        {
+            idxPreMap_sym[arrs.first[i]] = i;
+            idxInMap_sym[arrs.second[i]] = i;
+        }
+        /*get cost*/
+        printcheck_NodesAll();
+
+        /*2. run for the symGroups SA inside*/
+        // std::cout << "---------- SA : sym_nodes phase ----------\n";
+        // double startTime = clock(); // timer: all
+        // int cnt_SAiter = 0;
+        // while (true)
+        // {
+        //     std::cout << "Iteration " << cnt_SAiter << " for symNodes phase\n";
+        //     cnt_SAiter++;
+        //     simulatedAnnealing_sym(idx, arrs, bestArrs, bestCost, idxPreMap_sym, idxInMap_sym, 1000, 1, 0.95, 5, 1);
+        //     // for printing the best
+
+        //     // auto [width, height] = treeNode.getWH();
+        //     //
+        //     double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC;
+        //     if (timeUse > timeLimit)
+        //     {
+        //         std::cout << "time up for SA symNodes phase !!\n";
+        //         break;
+        //     }
+        // }
+        /* 3. last step*/
+        // TODO: get rotate (check each node's rotate status, and place all -> place symgroups)
+        finalPlace_sym(idx, bestArrs); // place blocks inside one group
+    }
+}
+void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs)
+{
+    /* set for the nodes */
+    treeSym.buildTree(arrs.first, arrs.second);
+    treeSym.setPosition();
+    // need to set the actual block via nodes!
+    // set the block
+
+    /* set for each sym_nodes array*/ // TODO:
+    for (auto &node : sym_nodes[idx])
+    {
+        node->block_N->updateBlock(node->width, node->height, node->x, node->y);
+        node->block_N->updateRotate();
+    }
+
+    // update's node-W node_h
 }
 
 /* All nodes */
@@ -203,6 +382,8 @@ std::pair<int, int> FP::perturb(int type, int mode, int id_1, int id_2)
 
         return {id_1, id_2}; // return the index of preorder that changed .
     }
+    else
+        return {-1, -1};
 }
 
 int FP::getCost() // build tree and set position and get area !
@@ -231,7 +412,7 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
     int N = k * nodes.size();
     // timer
     double startTime = clock();
-    int timeLimit = 30; // s
+    int timeLimit = 10; // s
 
     do // For many T
     {
@@ -240,7 +421,10 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
         {
             double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC; // outoftime is in one T
             if (timeUse > timeLimit)
+            {
+                std::cout << "time up inside SA";
                 return;
+            }
 
             int type = rand() % 2;
             std::pair<int, int> idPair = perturb(type, 0, -1, -1); // arrays perturb currArrays
@@ -294,17 +478,9 @@ void FP::floorplanning(int timeLimit)
     initCost = getCost();
 
     printcheck_NodesAll();
-    //
-    // std::cout << "\ntest single perturb\n";
-    // int cnt = 100;
-    // while (cnt--)
-    // {
-    //     std::pair<int, int> idPair = perturb(1, 0, -1, -1);
-    //     std::cout << "pair is " << idPair.first << " " << idPair.second << "\n";
-    // }
 
     /*2. run for the symGroups SA inside*/
-    std::cout << "---------- SA : symGroups phase ----------\n";
+    // std::cout << "---------- SA : symGroups phase ----------\n";
     // TODO: SA for sym
     std::cout << "------- SA : nodes phase -------\n";
     double startTime = clock(); // timer: all
@@ -314,6 +490,7 @@ void FP::floorplanning(int timeLimit)
         std::cout << "Iteration " << cnt_SAiter << " for nodes phase\n";
         cnt_SAiter++;
         simulatedAnnealing(1000, 1, 0.95, 5, 1);
+        // TODOL for printing the best to see the W,H
         double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC;
         if (timeUse > timeLimit)
         {
@@ -328,15 +505,25 @@ void FP::floorplanning(int timeLimit)
 
 void FP::finalPlace()
 {
+    /* set for the nodes */
     treeNode.buildTree(bestArrs.first, bestArrs.second);
     treeNode.setPosition();
+    data->calc_area = treeNode.getArea();
     // need to set the actual block via nodes!
-    for (size_t i = 0; i < nodes.size(); i++)
+    // set the block
+    for (auto &node : nodes)
     {
+        if (node->type == NodeType::BLOCK) // TODO: all nodes are BLOCK can delete this condition
+        {
+            node->block_N->updateBlock(node->width, node->height, node->x, node->y);
+            node->block_N->updateRotate();
+        }
     }
+
+    /* set for each sym_nodes array*/ // TODO:
 }
 
-//
+/* printcheck */
 void FP::printcheck_NodeArray(std::vector<Node *> &arr)
 {
     std::cout << "size of arr: " << arr.size() << "\n";

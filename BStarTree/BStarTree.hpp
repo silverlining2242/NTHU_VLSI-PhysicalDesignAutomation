@@ -124,14 +124,15 @@ struct Node
     T width, height;
     T w_origin, h_origin;
     Node *lchild, *rchild;
+    //* ADD:
     int type; // 0: blocks 1: sysGroup 2: sysGroup-pair 3: sysGroup-self
     int idx;
-    //* ADD:
     Block *block_N;
     SymGroup *symGroup_N;
+    Block *block_pair;
 
     //
-    Node() : type(-1), x(0), y(0), width(0), height(0), lchild(nullptr), rchild(nullptr), block_N(nullptr), symGroup_N(nullptr)
+    Node() : type(-1), x(0), y(0), width(0), height(0), lchild(nullptr), rchild(nullptr), block_N(nullptr), symGroup_N(nullptr), block_pair(nullptr)
     {
     }
 
@@ -139,7 +140,7 @@ struct Node
     {
         x = 0, y = 0;
         width = 0, height = 0;
-        lchild = nullptr, rchild = nullptr;
+        lchild = nullptr, rchild = nullptr, block_pair = nullptr;
         type = type_;
         if (type == NodeType::BLOCK || type == NodeType::SYMG_PAIR || type == NodeType::SYMG_SELF) // block: 0/ inside each symgroup, treat half of them are block (2: pair, 3: self)
         {
@@ -257,8 +258,8 @@ public:
         return width * height;
     }
     // add
-    // auto [width, height] getWH()
-    // {
-    //     return getWidthHeight(root);
-    // }
+    std::pair<T, T> getWH() const
+    {
+        return getWidthHeight(root);
+    }
 };
