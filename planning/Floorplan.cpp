@@ -275,7 +275,6 @@ void FP::floorplanning_sym(int timeLimit)
             idxInMap_sym[arrs.second[i]] = i;
         }
         /*get cost*/
-        printcheck_NodesAll();
 
         /*2. run for the symGroups SA inside*/
         // std::cout << "---------- SA : sym_nodes phase ----------\n";
@@ -283,7 +282,7 @@ void FP::floorplanning_sym(int timeLimit)
         int cnt_SAiter = 0;
         while (true)
         {
-            std::cout << "Iteration " << cnt_SAiter << " for symNodes phase\n";
+            // std::cout << "Iteration " << cnt_SAiter << " for symNodes phase\n";
             cnt_SAiter++;
             simulatedAnnealing_sym(idx, arrs, bestArrs, bestCost, idxPreMap_sym, idxInMap_sym, 1000, 1, 0.95, 5, 1);
             // for printing the best
@@ -314,6 +313,7 @@ void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node
     // get the total w, h of a sym_node
     auto [w, h] = treeSym.getWH();
     std::cout << "The " << idx << "-th's symNode arrys: area= " << w * h << ". w , h = (" << w << ", " << h << " )\n";
+    assert(idx == nodes[idx]->idx && "the sym_nodes are not aligned\n");
 
     /* set blocks within one sym_node array, assume each sym_node is at (0, 0)*/
     for (auto &node : sym_nodes[idx])
@@ -330,8 +330,8 @@ void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node
         }
         else if (node->type == NodeType::SYMG_SELF)
         {
-            node->block_N->updateBlock(node->width, node->height * 2, node->x, -node->height + h); // FIX: the height * 2
-            node->block_N->updateRotate(); // as at pre allocate we may change to wider shape
+            node->block_N->updateBlock(node->width, node->height, node->x, -node->height + h); // FIX: the height * 2 -> change back
+            node->block_N->updateRotate();                                                     // as at pre allocate we may change to wider shape
         }
     }
 
@@ -395,7 +395,8 @@ std::pair<int, int> FP::perturb(int type, int mode, int id_1, int id_2)
     // start perturb
     if (type == 0) // Opt1: rotate a module  (twoArrys not change !)
     {
-        nodes[id_1]->setShape(nodes[id_1]->height, nodes[id_1]->width); // swap w and h to rotate
+        if (nodes[id_1]->type != NodeType::SYMGROUP)                        // DEBUG
+            nodes[id_1]->setShape(nodes[id_1]->height, nodes[id_1]->width); // swap w and h to rotate
 
         return {id_1, -1};
     }
@@ -462,6 +463,9 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
             int type = rand() % 2;
             std::pair<int, int> idPair = perturb(type, 0, -1, -1); // arrays perturb currArrays
 
+            if (idPair == std::pair<int, int>{-1, -1}) // DEBUG
+                continue;
+
             ++MT;
             int newCost = getCost();
             // if () // the condition must to reject(not random accept), and change to next T
@@ -520,7 +524,7 @@ void FP::floorplanning(int timeLimit)
     int cnt_SAiter = 0;
     while (true)
     {
-        std::cout << "Iteration " << cnt_SAiter << " for nodes phase\n";
+        // std::cout << "Iteration " << cnt_SAiter << " for nodes phase\n";
         cnt_SAiter++;
         simulatedAnnealing(1000, 1, 0.95, 5, 1);
         // TODOL for printing the best to see the W,H
@@ -557,26 +561,40 @@ void FP::finalPlace()
             std::cout << "finalPlace the " << node->idx << "-th node in nodes - SYMGROUP\n";
             // decide if node are rotated
             node->updateRotate_N();
+            std::cout << "the " << node->idx << " of SYMGROUP rotate status: " << node->rotate_N << "\n";
             if (node->rotate_N) // within the sym_node, perform each block's coordinate vector rotate(counterwise 90%) + shift -> plus the symGroup (x,y)
             {
                 for (auto &node_B : sym_nodes[node->idx]) // in sym_node only store one of the pair
                 {
-                    node_B->block_N->updateBlockCoord(-node_B->block_N->Bcoord.second + node->width + node->x,
-                                                      node_B->block_N->Bcoord.first + node->y);
-                    node_B->block_N->updateBlockCoord(-node_B->block_N_mirror->Bcoord.second + node->width + node->x,
-                                                      node_B->block_N_mirror->Bcoord.first + node->y);
+                    node_B->block_N->updateBlock(node_B->block_N->h, node_B->block_N->w, // change w, h
+                                                 -node_B->block_N->Bcoord.second + node->width + node->x,
+                                                 node_B->block_N->Bcoord.first + node->y);
+                    node_B->block_N->updateRotate();
+                    // what about the self ?
+                    if (node_B->block_N_mirror) // FIX: segfault
+                    {
+                        node_B->block_N_mirror->updateBlock(node_B->block_N_mirror->h, node_B->block_N_mirror->w,
+                                                            -node_B->block_N_mirror->Bcoord.second + node->width + node->x,
+                                                            node_B->block_N_mirror->Bcoord.first + node->y);
+                        node_B->block_N_mirror->updateRotate();
+                    }
                 }
             }
             else
             {
                 for (auto &node_B : sym_nodes[node->idx]) // in sym_node only store one of the pair
                 {
+                    std::cout << "when the origin at (0, 0), node_B " << node_B->block_N->name << " at ( " << node_B->block_N->Bcoord.first << ", " << node_B->block_N->Bcoord.second << " )\n";
                     node_B->block_N->updateBlockCoord(node_B->block_N->Bcoord.first + node->x,
                                                       node_B->block_N->Bcoord.second + node->y);
-                    node_B->block_N->updateBlockCoord(node_B->block_N_mirror->Bcoord.first + node->x,
-                                                      node_B->block_N_mirror->Bcoord.second + node->y);
+                    if (node_B->block_N_mirror) // FIX: segfault
+                        node_B->block_N_mirror->updateBlockCoord(node_B->block_N_mirror->Bcoord.first + node->x,
+                                                                 node_B->block_N_mirror->Bcoord.second + node->y);
+
+                    std::cout << "after finalPlace origin at (" << node->x << " , " << node->y << " ), node_B " << node_B->block_N->name << " at(" << node_B->block_N->Bcoord.first << ", " << node_B->block_N->Bcoord.second << ")\n ";
                 }
             }
+            std::cout << "====finalPlace the " << node->idx << "-th node in nodes - SYMGROUP IS DONE\n";
         }
     }
 }
@@ -597,6 +615,7 @@ void FP::printcheck_NodeArray(std::vector<Node *> &arr)
 
 void FP::printcheck_NodesAll()
 {
+    std::cout << "======== printcheck_Nodes() ========\n";
     std::cout << "\n[ The pre allocate nodes arrays : ]\n";
     printcheck_NodeArray(nodes);
     int cnt = 0;
@@ -608,7 +627,7 @@ void FP::printcheck_NodesAll()
         printcheck_NodeArray(arrs);
     }
     //
-    std::cout << "\ninitial pre order and inorder array: \n ";
+    std::cout << "\n[ Initial init_preorder and init_inorder array: ]\n ";
     printcheck_NodeArray(init_preorder);
     printcheck_NodeArray(init_inorder);
 
@@ -619,5 +638,5 @@ void FP::printcheck_NodesAll()
     // result = traverseGetArrays(treeNode.root);
     // printcheck_NodeArray(result.first);
     // printcheck_NodeArray(result.second);
-    std::cout << "===== print check nodes preallocation is DONE =====\n";
+    std::cout << "\n======== printcheck_Nodes() DONE ========\n";
 }

@@ -153,4 +153,5 @@ void InOutput::printcheck_input()
             std::cout << data->symgroups[i]->symblocks[j].first->name << " " << data->symgroups[i]->symblocks[j].second->name << "\n";
         }
     }
+    std::cout << "======== parse is done ========\n";
 }
