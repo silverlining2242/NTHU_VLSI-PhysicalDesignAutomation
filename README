@@ -12,16 +12,25 @@ Make sure in src as current directory
 $ ./hw4 <path/txt file> <path/outfile> <deadratio>
 
 e.g 
-$ ../bin/hw4 ../testcase/public3.txt ../output/public3.out 0.15; 
+$ ../bin/hw4 ../testcase/public3.txt ../output/public3.out 
 
 --How to Run judge
 HW4_grading placed at the same level directory as HW4
 inside HW4/src
-$./judge.sh
+$ ./judge.sh
 
 --How to Run judge in the background and stor to the log
 $nohup ./judge.sh >& job.log &
 
---How to run the executable
-inside HW4/src
-$./consolecheck.sh
+--How to run the executable, -${TESTCASES} -j (run judge or not)
+$ ./run.sh -1 -j
+
+detail script can refer to:
+$ ./consolecheck.sh
+
+--How to pull remote's .out to local to use local printer
+$ cd HW4/src
+$ ./printer.sh -1
+
+wtih -2, can copy the local's figure result to another folder
+./printer.sh -2 {dir_name}
