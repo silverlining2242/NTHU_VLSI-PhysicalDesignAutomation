@@ -9,8 +9,9 @@ public:
     std::vector<Block *> blocks;
     std::vector<SymGroup *> symgroups;
 
-    int num_blocks = 0;
-    int num_symGroups = 0;
+    int num_blocks = 0;      // # of blocks not within any group! (independent blocks)
+    int num_symGroups = 0;   // # of groups
+    int num_totalBlocks = 0; // # of total blocks
     // calc:
     int total_area = 0;
     int calc_area = 0;

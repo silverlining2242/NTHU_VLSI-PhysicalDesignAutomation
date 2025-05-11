@@ -38,6 +38,7 @@ void InOutput::parseInputFile(const std::string &filename)
         if (word == "NumHardBlocks")
         {
             iss >> data->num_blocks;
+            data->num_totalBlocks = data->num_blocks;
         }
 
         else if (word == "HardBlock")
@@ -125,7 +126,7 @@ void InOutput::WriteOutput(const std::string &filepath)
 
     fout << "Area " << data->calc_area << "\n";
     fout << "\n";
-    fout << "NumHardBlocks " << data->num_blocks << "\n";
+    fout << "NumHardBlocks " << data->num_totalBlocks << "\n";
     for (auto &block : data->blocks)
     {
         fout << block->name << " " << block->Bcoord.first << " " << block->Bcoord.second << " " << block->rotate << "\n";
@@ -143,7 +144,7 @@ void InOutput::WriteOutput(const std::string &filepath)
 
 void InOutput::printcheck_input()
 {
-    std::cout << "after parse check numBlocks/ symgroups: " << data->blocks.size() << " " << data->symgroups.size() << "\n";
+    std::cout << "after parse check numBlocks/ symgroups: " << data->blocks.size() << " " << data->symgroups.size() << " , totol blocks: " << data->num_totalBlocks << "\n";
     for (int i = 0; i < data->num_symGroups; i++)
     {
         std::cout << data->symgroups[i]->name << "---is the " << i << "-th symgroups : " << data->symgroups[i]->num_blkspair << " pairs,  (# pair , # self): ( " << data->symgroups[i]->num_blkspair - data->symgroups[i]->num_self << " , " << data->symgroups[i]->num_self << " )\n";
