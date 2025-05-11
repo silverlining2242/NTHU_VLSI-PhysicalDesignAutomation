@@ -30,7 +30,7 @@ int main(int argc, char *argv[])
     /* 2. Floorplanning*/
     FP fp(&data);
     // fp.floorplanning(10);
-    fp.floorplanning_sym(10);
+    fp.floorplanning_sym(8);
     // fp.floorplanning(10);
 
     /* 3. output result*/

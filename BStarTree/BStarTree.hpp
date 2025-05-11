@@ -130,6 +130,7 @@ struct Node
     Block *block_N;
     SymGroup *symGroup_N;
     Block *block_N_mirror;
+    int rotate_N;
 
     //
     Node() : type(-1), x(0), y(0), width(0), height(0), lchild(nullptr), rchild(nullptr), block_N(nullptr), symGroup_N(nullptr), block_N_mirror(nullptr)
@@ -142,6 +143,7 @@ struct Node
         width = 0, height = 0;
         lchild = nullptr, rchild = nullptr, block_N_mirror = nullptr;
         type = type_;
+        rotate_N = -1;                                                                             // only use for NodeType::SYMGROUP
         if (type == NodeType::BLOCK || type == NodeType::SYMG_PAIR || type == NodeType::SYMG_SELF) // block: 0/ inside each symgroup, treat half of them are block (2: pair, 3: self)
         {
             this->block_N = block_N;
@@ -166,6 +168,10 @@ struct Node
     {
         width = width_;
         height = height_;
+    }
+    void updateRotate_N()
+    {
+        rotate_N = (this->width == this->w_origin) ? 0 : 1;
     }
 };
 

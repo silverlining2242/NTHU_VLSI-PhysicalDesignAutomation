@@ -77,7 +77,7 @@ void FP::preAllocateNodes()
                 node->setShape(block->w, block->h / 2); // half the height of symgroup
                 sym_nodes.back().emplace_back(node);
             }
-            // sort the self to the front
+            // sort the block within the sym_node (sort the self to the front)
             std::sort(sym_nodes.back().begin(), sym_nodes.back().end(), [](const Node *a, const Node *b)
                       { if(a->type!=b->type)
                             return a->type > b->type;
@@ -320,26 +320,27 @@ void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node
     {
         if (node->type == NodeType::SYMG_PAIR)
         {
+            /*mirror pair at(0, 0) + adjust the symSelf to move it down , and then all shift up by node->h */
             // symSelf is half height, now assume place whole group at (0, 0)
             node->block_N->updateBlock(node->width, node->height, node->x, node->y + h); // finally shift up by h
             node->block_N->updateRotate();
             // update the mirrored part (mirrored horizontally)
-            node->block_N_mirror->updateBlock(node->width, node->height, node->x, -node->y - node->height + h);
-            node->block_N->updateRotate();
+            node->block_N_mirror->updateBlock(node->width, node->height, node->x, -node->y - node->height + h); // y_mirror = - y - symgroup->h
+            node->block_N_mirror->updateRotate();
         }
         else if (node->type == NodeType::SYMG_SELF)
         {
             node->block_N->updateBlock(node->width, node->height, node->x, -node->height + h);
-            node->block_N->updateRotate(); // as at pre allocate we change the wider shape
+            node->block_N->updateRotate(); // as at pre allocate we may change to wider shape
         }
     }
 
     // update's SymNode-W node_h
-    // as i sort SYMGROUP in front
-    // **PICKUP here:
+    // as i sort SYMGROUP in front, so the idx in sym_nodes = the idx in nodes
     nodes[idx]->setShape(w, h * 2);
     nodes[idx]->w_origin = w; // update the original will need for rotate detect
-    nodes[idx]->h_origin = h;
+    nodes[idx]->h_origin = h * 2;
+    nodes[idx]->rotate_N = 0;
 }
 
 /* All nodes */
@@ -545,14 +546,45 @@ void FP::finalPlace()
     // set the block
     for (auto &node : nodes)
     {
-        if (node->type == NodeType::BLOCK) // TODO: all nodes are BLOCK can delete this condition
+        if (node->type == NodeType::BLOCK)
         {
             node->block_N->updateBlock(node->width, node->height, node->x, node->y);
             node->block_N->updateRotate();
         }
+        else if (node->type == NodeType::SYMGROUP) // update what's inside the block
+        {
+            // decide if node are rotated
+            node->updateRotate_N();
+            int idx_arr = node->idx; // TODO: the idx might fault and cause segfault to update
+            if (node->rotate_N)      // within the sym_node, perform each block's coordinate vector rotate(counterwise 90%) + shift -> plus the symGroup (x,y)
+            {
+                for (auto &node_B : sym_nodes[idx_arr]) // in sym_node only store one of the pair
+                {
+                    node_B->block_N->updateBlock(node_B->block_N->w, node_B->block_N->h,
+                                                 -node_B->block_N->Bcoord.second + node->width + node->x,
+                                                 node_B->block_N->Bcoord.first + node->y);
+                    node_B->block_N->updateBlock(node_B->block_N_mirror->w, node_B->block_N_mirror->h,
+                                                 -node_B->block_N_mirror->Bcoord.second + node->width + node->x,
+                                                 node_B->block_N_mirror->Bcoord.first + node->y);
+                }
+            }
+            else
+            {
+                for (auto &node_B : sym_nodes[idx_arr]) // in sym_node only store one of the pair
+                {
+                    node_B->block_N->updateBlock(node_B->block_N->w, node_B->block_N->h,
+                                                 node_B->block_N->Bcoord.first + node->x,
+                                                 node_B->block_N->Bcoord.second + node->y);
+                    node_B->block_N->updateBlock(node_B->block_N_mirror->w, node_B->block_N_mirror->h,
+                                                 node_B->block_N_mirror->Bcoord.first + node->x,
+                                                 node_B->block_N_mirror->Bcoord.second + node->y);
+                }
+            }
+        }
     }
 
     /* set for each sym_nodes array*/ // TODO:
+    // as we
 }
 
 /* printcheck */
