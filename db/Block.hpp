@@ -23,13 +23,14 @@ public:
         this->h = h;
         w_origin = w;
         h_origin = h;
-        Bcoord = {0, 0}; 
+        Bcoord = {0, 0};
         Pcoord = {0, 0};
         rotate = 0;
     }
     //
     void updateRotate();
     void updateBlock(int w, int h, int x, int y);
+    void updateBlockCoord(int x_, int y_);
 };
 
 class SymGroup
