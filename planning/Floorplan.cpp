@@ -330,8 +330,8 @@ void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node
         }
         else if (node->type == NodeType::SYMG_SELF)
         {
-            node->block_N->updateBlock(node->width, node->height, node->x, -node->height + h); // FIX: the height * 2 -> change back
-            node->block_N->updateRotate();                                                     // as at pre allocate we may change to wider shape
+            node->block_N->updateBlock(node->width, node->height * 2, node->x, -node->height + h); // FIX: the height * 2
+            node->block_N->updateRotate();                                                         // as at pre allocate we may change to wider shape
         }
     }
 
