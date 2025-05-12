@@ -207,11 +207,11 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
         do // For one T
         {
             double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC; // outoftime is in one T
-            if (timeUse > time_oneSA)
-            {
-                std::cout << "time up inside SA";
-                return;
-            }
+            // if (timeUse > time_oneSA)
+            // {
+            //     std::cout << "time up inside SA";
+            //     return;
+            // }
 
             int type = rand() % 3;
             std::pair<int, int> idPair = perturb_sym(idx, arrs.first, arrs.second, type, 0, -1, -1, idxPreMap_sym, idxInMap_sym); // arrays perturb currArrays
@@ -252,6 +252,10 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
         } while (uphill <= N && MT <= 2 * N);
         T *= r;
     } while (static_cast<double>(reject) / MT <= maxRejectRatio && T >= epsilon);
+    
+    arrs = bestArrs; //FIX: critical
+    currCost = bestCost;
+
     return;
 }
 void FP::floorplanning_sym(int timeLimit, int time_oneSA)
@@ -454,11 +458,11 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
         do // For one T
         {
             double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC; // outoftime is in one T
-            if (timeUse > time_oneSA)
-            {
-                std::cout << "time up inside SA";
-                return;
-            }
+            // if (timeUse > time_oneSA)
+            // {
+            //     std::cout << "time up inside SA";
+            //     return;
+            // }
 
             int type = rand() % 3;
             std::pair<int, int> idPair = perturb(type, 0, -1, -1); // arrays perturb currArrays
@@ -502,6 +506,10 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
         } while (uphill <= N && MT <= 2 * N);
         T *= r;
     } while (static_cast<double>(reject) / MT <= maxRejectRatio && T >= epsilon);
+
+    // for next round SA's currArrs !
+    currArrs = bestArrs; //FIX: critical !! best not update
+    currCost = bestCost;
     return;
 }
 
@@ -523,13 +531,20 @@ void FP::floorplanning(int timeLimit, int time_oneSA)
     int cnt_SAiter = 0;
     while (true)
     {
-        // std::cout << "Iteration " << cnt_SAiter << " for nodes phase\n";
+        std::cout << "Iteration " << cnt_SAiter << " for nodes phase. bestCost: " << bestCost << "\n";
         cnt_SAiter++;
+
         simulatedAnnealing(1000, 1, 0.95, 5, 1, time_oneSA);
         double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC;
         if (timeUse > timeLimit)
         {
             std::cout << "time up for SA nodes phase !!\n";
+            std::cout << " ----------\n";
+            std::cout << "Iteration " << cnt_SAiter << " for nodes phase. bestCost: " << bestCost << "\n";
+            treeNode.buildTree(bestArrs.first, bestArrs.second);
+            treeNode.setPosition();
+            int test = treeNode.getArea();
+            std::cout << "test: " << test << "\n";
             break;
         }
     }
@@ -617,10 +632,10 @@ void FP::finalPlace()
 /* run_all*/
 void FP::floorplanning_all(int seed, int symTime, int symTimeOneSA, int time, int timeOneSA)
 {
-    seed = 5487; 
+    seed = 5487;
     srand(seed);
     floorplanning_sym(symTime, symTimeOneSA);
-    floorplanning(time, timeOneSA); 
+    floorplanning(time, timeOneSA);
 }
 
 /* printcheck */
