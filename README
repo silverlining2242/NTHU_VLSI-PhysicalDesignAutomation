@@ -20,7 +20,7 @@ inside HW4/src
 $ ./judge.sh
 
 --How to Run judge in the background and stor to the log
-$nohup ./judge.sh >& job.log &
+$ nohup ./judge.sh >& job.log &
 
 --How to Run judge in the background using tmux
 $ tmux               # to open tmux session

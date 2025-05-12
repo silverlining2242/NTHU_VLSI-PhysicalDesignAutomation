@@ -185,7 +185,7 @@ int FP::getCost_sym(std::pair<std::vector<Node *>, std::vector<Node *>> &arrs) /
     return cost;
 }
 
-void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, double T_init, double epsilon, double r, int k, double maxRejectRatio)
+void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA)
 {
     /* arrs is the CurrArrs in the argument */
     int currCost = getCost_sym(arrs);
@@ -200,7 +200,6 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
     int N = k * sym_nodes[idx].size();
     // timer
     double startTime = clock();
-    int timeLimit = 10; // time for run single SA_sym
 
     do // For many T
     {
@@ -208,13 +207,13 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
         do // For one T
         {
             double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC; // outoftime is in one T
-            if (timeUse > timeLimit)
+            if (timeUse > time_oneSA)
             {
                 std::cout << "time up inside SA";
                 return;
             }
 
-            int type = rand() % 2;
+            int type = rand() % 3;
             std::pair<int, int> idPair = perturb_sym(idx, arrs.first, arrs.second, type, 0, -1, -1, idxPreMap_sym, idxInMap_sym); // arrays perturb currArrays
 
             ++MT;
@@ -255,10 +254,9 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
     } while (static_cast<double>(reject) / MT <= maxRejectRatio && T >= epsilon);
     return;
 }
-void FP::floorplanning_sym(int timeLimit)
+void FP::floorplanning_sym(int timeLimit, int time_oneSA)
 {
-    int seed = 5487;
-    srand(seed);
+    // srand(seed);
     std::cout << "---------- SA : symGroups phase ----------\n";
     for (size_t idx = 0; idx < sym_nodes.size(); idx++)
     {
@@ -286,7 +284,7 @@ void FP::floorplanning_sym(int timeLimit)
         {
             // std::cout << "Iteration " << cnt_SAiter << " for symNodes phase\n";
             cnt_SAiter++;
-            simulatedAnnealing_sym(idx, arrs, bestArrs, bestCost, idxPreMap_sym, idxInMap_sym, 1000, 1, 0.95, 5, 1);
+            simulatedAnnealing_sym(idx, arrs, bestArrs, bestCost, idxPreMap_sym, idxInMap_sym, 1000, 1, 0.95, 5, 1, time_oneSA);
 
             double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC;
             if (timeUse > timeLimit)
@@ -309,9 +307,6 @@ void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node
     treeSym.buildTree(arrs.first, arrs.second);
     treeSym.setPosition();
     auto [w, h] = treeSym.getWH();
-    std::cout << "treeSym.getWH is h in half. The " << idx << "-th's symNode arrys: area= " << w * h << " = (" << w << ", " << h << " )\n";
-    assert(idx == nodes[idx]->idx && "the sym_nodes[idx] are not aligned with nodes[idx] \n");
-
     /* set blocks within one sym_node array, assume each sym_node is at (0, 0)*/
     for (auto &node : sym_nodes[idx])
     {
@@ -339,7 +334,8 @@ void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node
     nodes[idx]->h_origin = h * 2;
     nodes[idx]->rotate_N = 0;
 
-    std::cout << "nodes[idx] h is full. The " << idx << "-th's symNode arrys: area= " << nodes[idx]->width * nodes[idx]->height << " = (" << nodes[idx]->width << ", " << nodes[idx]->height << " )\n";
+    std::cout << "===finalPlace_sym DONE  " << idx << "-th's sym_node arrys: full area(none half) = " << nodes[idx]->width * nodes[idx]->height << " ";
+    printcheck_oneBlockNode(nodes[idx], nullptr);
 }
 
 /* All nodes */
@@ -394,7 +390,6 @@ std::pair<int, int> FP::perturb(int type, int mode, int id_1, int id_2)
     // start perturb
     if (type == 0) // Opt1: rotate a module  (twoArrys not change !)
     {
-        // if (nodes[id_1]->type != NodeType::SYMGROUP)                        // DEBUG
         nodes[id_1]->setShape(nodes[id_1]->height, nodes[id_1]->width); // swap w and h to rotate
 
         return {id_1, -1};
@@ -438,7 +433,7 @@ int FP::getCost() // build tree and set position and get area !
     return cost;
 }
 
-void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, double maxRejectRatio)
+void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA)
 {
     /*GIVEN: init_arrays are initialized and currsArrs = init_arrays. SA: update the currArrs*/
     int currCost = getCost();
@@ -453,15 +448,13 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
     int N = k * nodes.size();
     // timer
     double startTime = clock();
-    int timeLimit = 10; // s
-
     do // For many T
     {
         MT = uphill = reject = 0;
         do // For one T
         {
             double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC; // outoftime is in one T
-            if (timeUse > timeLimit)
+            if (timeUse > time_oneSA)
             {
                 std::cout << "time up inside SA";
                 return;
@@ -512,11 +505,10 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
     return;
 }
 
-void FP::floorplanning(int timeLimit)
+void FP::floorplanning(int timeLimit, int time_oneSA)
 {
     /*1. set seed and get initial's */
-    int seed = 5487;
-    srand(seed);
+    // srand(seed);
     getInitArrays(); // can build the tree
     initCost = getCost();
 
@@ -533,8 +525,7 @@ void FP::floorplanning(int timeLimit)
     {
         // std::cout << "Iteration " << cnt_SAiter << " for nodes phase\n";
         cnt_SAiter++;
-        simulatedAnnealing(1000, 1, 0.95, 5, 1);
-        // TODOL for printing the best to see the W,H
+        simulatedAnnealing(1000, 1, 0.95, 5, 1, time_oneSA);
         double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC;
         if (timeUse > timeLimit)
         {
@@ -620,9 +611,16 @@ void FP::finalPlace()
                     printcheck_oneBlockNode(nullptr, node_B->block_N);
                 }
             }
-            std::cout << "====finalPlace the " << node->idx << "-th node in nodes - SYMGROUP IS DONE\n";
         }
     }
+}
+/* run_all*/
+void FP::floorplanning_all(int seed, int symTime, int symTimeOneSA, int time, int timeOneSA)
+{
+    seed = 5487; 
+    srand(seed);
+    floorplanning_sym(symTime, symTimeOneSA);
+    floorplanning(time, timeOneSA); 
 }
 
 /* printcheck */

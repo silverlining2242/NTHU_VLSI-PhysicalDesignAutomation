@@ -29,8 +29,10 @@ int main(int argc, char *argv[])
 
     /* 2. Floorplanning*/
     FP fp(&data);
-    fp.floorplanning_sym(5);
-    fp.floorplanning(30); // 30s is better than 250s !
+    // fp.seed = 5487;
+    // fp.floorplanning_sym(5, 1);
+    // fp.floorplanning(30, 10); // 30s is better than 250s !
+    fp.floorplanning_all(5487, 5, 1, 30, 10);
 
     /* 3. output result*/
     io.WriteOutput(outputFile);

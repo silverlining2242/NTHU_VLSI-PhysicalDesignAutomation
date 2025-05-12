@@ -22,6 +22,7 @@ class FP
     std::unordered_map<Node *, int> idxInMap;
 
 public:
+    int seed = 0;
     /* regular tree operation */
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> traverseGetArrays(Node *root); // compiler see return value first than FP
     void getPreorder(Node *node, std::vector<Node *> &out);
@@ -31,8 +32,8 @@ public:
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> getInitArrays_sym(int idx);
     std::pair<int, int> perturb_sym(int idx, std::vector<Node *> &preorder, std::vector<Node *> &ineorder, int type, int mode, int id_1, int id_2, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym);
     int getCost_sym(std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
-    void simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, double T_init, double epsilon, double r, int k, double maxRejectRatio);
-    void floorplanning_sym(int timeLimit);
+    void simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA);
+    void floorplanning_sym(int timeLimit, int time_oneSA);
     void finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
 
     /* nodes */
@@ -44,10 +45,13 @@ public:
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> currArrs;
     void getInitArrays();
     std::pair<int, int> perturb(int type, int mode, int id_1, int id_2);
-    void simulatedAnnealing(double T_init, double epsilon, double r, int k, double maxRejectRatio);
+    void simulatedAnnealing(double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA);
     int getCost();
-    void floorplanning(int timeLimit);
+    void floorplanning(int timeLimit, int time_oneSA);
     void finalPlace();
+
+    /* run_all */
+    void floorplanning_all(int seed, int symTime, int symTimeOneSA, int time, int timeOneSA);
 
     /* constructer and destructor*/
     FP(Data *data) : data(data)
