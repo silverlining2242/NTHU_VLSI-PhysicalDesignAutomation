@@ -79,6 +79,14 @@ void FP::preAllocateNodes()
         }
         arr_self.emplace_back(cnt_self);
     }
+    // //create blank brand new node for bestArrs (not just pointer poit to the same place of nodes[idx])
+    // for (int i = 0; i < data->num_blocks + data->num_symGroups; ++i)
+    // {
+    //     Node *temp = new Node(-1, nullptr, nullptr); // create a brand new not pointer points to same nodes_arr
+    //     bestArrs.first.push_back(temp);
+    //     bestArrs.second.push_back(temp);
+    // }
+
     //
     printcheck_NodesAll();
 }
@@ -189,8 +197,8 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
 {
     /* arrs is the CurrArrs in the argument */
     int currCost = getCost_sym(arrs);
-    bestArrs = arrs;
-    bestCost = currCost;
+    // bestArrs = arrs;
+    // bestCost = currCost;
 
     // if (bestCost == 0) // if finding the arbitrary best
     //     return {bestExpression, bestCost};
@@ -252,9 +260,9 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
         } while (uphill <= N && MT <= 2 * N);
         T *= r;
     } while (static_cast<double>(reject) / MT <= maxRejectRatio && T >= epsilon);
-    
-    arrs = bestArrs; //FIX: critical
-    currCost = bestCost;
+
+    arrs = bestArrs; // FIX: critical
+    // currCost = bestCost;
 
     return;
 }
@@ -270,8 +278,8 @@ void FP::floorplanning_sym(int timeLimit, int time_oneSA)
         std::pair<std::vector<Node *>, std::vector<Node *>> arrs = getInitArrays_sym(idx); // arrs: as currArrs keep being update
         std::pair<std::vector<Node *>, std::vector<Node *>> bestArrs = arrs;
         int initCost = getCost_sym(arrs); // getCost init is for building the tree from the initArrs(pre, in)
-        int bestCost = INT_MAX;
-        bestCost = initCost;
+        int bestCost = initCost;
+        // std::cout << "!!DEBUG: the initCost in symNode: " << initCost << "\n";
 
         // create idxInMap, idxPreMap for each syn_nodes[idx] array -> perturb arrs will also need to update the Map
         std::unordered_map<Node *, int> idxPreMap_sym;
@@ -286,13 +294,13 @@ void FP::floorplanning_sym(int timeLimit, int time_oneSA)
         int cnt_SAiter = 0;
         while (true)
         {
-            // std::cout << "Iteration " << cnt_SAiter << " for symNodes phase\n";
-            cnt_SAiter++;
             simulatedAnnealing_sym(idx, arrs, bestArrs, bestCost, idxPreMap_sym, idxInMap_sym, 1000, 1, 0.95, 5, 1, time_oneSA);
 
             double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC;
             if (timeUse > timeLimit)
             {
+                // std::cout << "!!DEBUG: Iteration " << cnt_SAiter << " for symnodes phase. bestCost upon timeup: " << bestCost << "\n";
+                cnt_SAiter++;
                 std::cout << "time up for SA symNodes phase !!\n";
                 break;
             }
@@ -343,16 +351,18 @@ void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node
 }
 
 /* All nodes */
-void FP::getInitArrays() // complete binary tree
+
+std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> FP::getInitArrays() // complete binary tree
 {
-    init_preorder.clear();
-    init_inorder.clear();
+    // init_preorder.clear();
+    // init_inorder.clear();
+    std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> init_arrs;
 
     std::function<void(int)> preorder = [&](size_t i)
     {
         if (i >= nodes.size() || !nodes[i])
             return;
-        init_preorder.push_back(nodes[i]);
+        init_arrs.first.push_back(nodes[i]);
         preorder(2 * i + 1); // left child
         preorder(2 * i + 2); // right child
     };
@@ -362,22 +372,24 @@ void FP::getInitArrays() // complete binary tree
         if (i >= nodes.size() || !nodes[i])
             return;
         inorder(2 * i + 1); // left
-        init_inorder.push_back(nodes[i]);
+        init_arrs.second.push_back(nodes[i]);
         inorder(2 * i + 2); // right
     };
 
     preorder(0);
     inorder(0);
     // set the curr = Init
-    currArrs.first = init_preorder;
-    currArrs.second = init_inorder;
+    // currArrs.first = init_preorder;
+    // currArrs.second = init_inorder;
+    currArrs = init_arrs;
 
     // update the unordered Map for giving Nodes* get index
-    for (size_t i = 0; i < init_preorder.size(); i++)
+    for (size_t i = 0; i < init_arrs.first.size(); i++)
     {
-        idxInMap[init_inorder[i]] = i;
-        idxPreMap[init_preorder[i]] = i;
+        idxPreMap[init_arrs.first[i]] = i;
+        idxInMap[init_arrs.second[i]] = i;
     }
+    return init_arrs;
 }
 
 std::pair<int, int> FP::perturb(int type, int mode, int id_1, int id_2)
@@ -426,9 +438,9 @@ std::pair<int, int> FP::perturb(int type, int mode, int id_1, int id_2)
         return {-1, -1};
 }
 
-int FP::getCost() // build tree and set position and get area !
+int FP::getCost(std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> &arrs) // build tree and set position and get area !
 {
-    treeNode.buildTree(currArrs.first, currArrs.second);
+    treeNode.buildTree(arrs.first, arrs.second); // update the nodes' left right child
     treeNode.setPosition();
     int area = treeNode.getArea();
     // assign non-square penalty
@@ -440,12 +452,15 @@ int FP::getCost() // build tree and set position and get area !
 void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA)
 {
     /*GIVEN: init_arrays are initialized and currsArrs = init_arrays. SA: update the currArrs*/
-    int currCost = getCost();
-    bestArrs = currArrs;
-    bestCost = currCost;
+    // int currCost = getCost(currArrs);
+    // // bestArrs = currArrs;
+    // // bestCost = currCost;
 
     // if (bestCost == 0) // if finding the arbitrary best
     //     return {bestExpression, bestCost};
+    int currCost = getCost(currArrs);
+    // bestArrs = currArrs;
+    // bestCost = currCost;
 
     double T = T_init;
     int MT = 0, uphill = 0, reject = 0;
@@ -471,7 +486,7 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
                 continue;
 
             ++MT;
-            int newCost = getCost();
+            int newCost = getCost(currArrs);
             // if () // the condition must to reject(not random accept), and change to next T
             // {
             //     // revert the change!
@@ -492,6 +507,7 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
                 if (currCost < bestCost)
                 {
                     bestArrs = currArrs;
+                    // bestArr_copy(currArrs)
                     bestCost = currCost;
                     // if (bestCost == 0) // if finding the arbitrary best
                     //     return;
@@ -508,8 +524,16 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
     } while (static_cast<double>(reject) / MT <= maxRejectRatio && T >= epsilon);
 
     // for next round SA's currArrs !
-    currArrs = bestArrs; //FIX: critical !! best not update
-    currCost = bestCost;
+    currArrs = bestArrs; // FIX: critical !! best not update
+    // currCost = bestCost;
+    // std::cout << "\n!!DEBUG---------- in side each SA, the bestCost: " << bestCost << "\n";
+    // std::cout << "!!DEBUG: the best Array: ";
+    // printcheck_PreInArrs(bestArrs);
+    // std::cout << "!!DEBUG: currArrs calc here in time up\n";
+    // treeNode.buildTree(bestArrs.first, bestArrs.second);
+    // treeNode.setPosition();
+    // int test = treeNode.getArea();
+
     return;
 }
 
@@ -517,12 +541,11 @@ void FP::floorplanning(int timeLimit, int time_oneSA)
 {
     /*1. set seed and get initial's */
     // srand(seed);
-    getInitArrays(); // can build the tree
-    initCost = getCost();
-
+    std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> init_arrs = getInitArrays(); // can build the tree
     std::cout << "The init_Arrs: ";
-    std::pair<std::vector<Node *>, std::vector<Node *>> init_Arrs = {init_preorder, init_inorder};
-    printcheck_PreInArrs(init_Arrs);
+    printcheck_PreInArrs(init_arrs);
+    int initCost = getCost(init_arrs);
+    std::cout << "!!!DEBUG: " << initCost << "\n";
 
     /*2. run for the symGroups SA inside*/
     std::cout << "------- SA : nodes phase -------\n";
@@ -533,20 +556,30 @@ void FP::floorplanning(int timeLimit, int time_oneSA)
     {
         std::cout << "Iteration " << cnt_SAiter << " for nodes phase. bestCost: " << bestCost << "\n";
         cnt_SAiter++;
-
-        simulatedAnnealing(1000, 1, 0.95, 5, 1, time_oneSA);
         double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC;
         if (timeUse > timeLimit)
         {
             std::cout << "time up for SA nodes phase !!\n";
-            std::cout << " ----------\n";
-            std::cout << "Iteration " << cnt_SAiter << " for nodes phase. bestCost: " << bestCost << "\n";
+            std::cout << "\n!!DEBUG---------- for best\n";
+            std::cout << "!!DEBUG: lastest Iteration " << cnt_SAiter << " for nodes phase. bestCost: " << bestCost << "\n";
+            std::cout << "!!DEBUG: the best Array: ";
+            printcheck_PreInArrs(bestArrs);
+            std::cout << "!!DEBUG: currArrs calc here in time up\n";
             treeNode.buildTree(bestArrs.first, bestArrs.second);
             treeNode.setPosition();
             int test = treeNode.getArea();
-            std::cout << "test: " << test << "\n";
+            std::cout << "\n!!DEBUG: calc here in time up the finalPlace bestCost : " << test << "\n";
+            std::cout << "\n!!DEBUG----------- for the curr\n";
+            std::cout << "!!DEBUG: the curr Array: ";
+            printcheck_PreInArrs(currArrs);
+            std::cout << "!!DEBUG: currArrs calc here in time up\n";
+            treeNode.buildTree(currArrs.first, currArrs.second);
+            treeNode.setPosition();
+            int test2 = treeNode.getArea();
+            std::cout << "\n!!DEBUG: calc here in time up the finalPlace bestCost : " << test2 << "\n"; 
             break;
         }
+        simulatedAnnealing(1000, 1, 0.95, 5, 1, time_oneSA);
     }
     /* 3. place the nodes */
     // if node contains block -> directly place
@@ -557,15 +590,19 @@ void FP::floorplanning(int timeLimit, int time_oneSA)
 void FP::finalPlace()
 {
     /* use bestArrs to set nodes position */
+    std::cout << "!!DEBUG: in finall place the best Array: ";
+    printcheck_PreInArrs(bestArrs);
+
     treeNode.buildTree(bestArrs.first, bestArrs.second);
     treeNode.setPosition();
     data->calc_area = treeNode.getArea();
+    std::cout << "\n!!DEBUG: the finalPlace bestCost : " << data->calc_area << "\n";
+
     /* above setting nodes, now we set each actual block position based on wrapped outside node*/
     for (auto &node : nodes)
     {
         if (node->type == NodeType::BLOCK)
         {
-            std::cout << "====finalPlace the " << node->idx << "-th node in nodes - BLOCK \n";
             node->block_N->updateBlock(node->width, node->height, node->x, node->y);
             node->block_N->updateRotate();
         }
@@ -629,6 +666,18 @@ void FP::finalPlace()
         }
     }
 }
+//
+// void FP::bestArr_copy(std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> &refArrs)
+// {
+//     // GIVEN: new the blank node* in the preallocate
+//     // update each element inside
+//     for(size_t i = 0; i < refArrs.first.size(); ++i)
+//     {
+//         bestArrs.first[i]->copy_Node(refArrs.first[i]);
+//         bestArrs.second[i]->copy_Node(refArrs.second[i]);
+//     }
+// }
+
 /* run_all*/
 void FP::floorplanning_all(int seed, int symTime, int symTimeOneSA, int time, int timeOneSA)
 {

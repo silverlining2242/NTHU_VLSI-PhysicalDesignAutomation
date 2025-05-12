@@ -39,14 +39,14 @@ public:
     /* nodes */
     // the global variable for nodes operate
     std::vector<Node *> init_preorder, init_inorder;
-    int initCost = INT_MAX;
+    // int initCost = INT_MAX;
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> bestArrs;
     int bestCost = INT_MAX;
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> currArrs;
-    void getInitArrays();
+    std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> getInitArrays();
     std::pair<int, int> perturb(int type, int mode, int id_1, int id_2);
     void simulatedAnnealing(double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA);
-    int getCost();
+    int getCost(std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> &arrs);
     void floorplanning(int timeLimit, int time_oneSA);
     void finalPlace();
 
