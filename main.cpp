@@ -23,19 +23,17 @@ int main(int argc, char *argv[])
 
     /* 1. parse input data*/
     Data data;
-    InOutput io(&data); 
+    InOutput io(&data);
     io.parseInputFile(inputFile);
     io.printcheck_input();
-    
+
     /* 2. Floorplanning*/
     FP fp(&data);
-    // fp.floorplanning(10);
     fp.floorplanning_sym(5);
-    fp.floorplanning(10);
+    fp.floorplanning(30); // 30s is better than 250s !
 
     /* 3. output result*/
     io.WriteOutput(outputFile);
-
 
     return 0;
 }

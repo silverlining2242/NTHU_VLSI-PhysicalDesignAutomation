@@ -44,13 +44,11 @@ public:
     int num_self;
     std::pair<int, int> Bcoord; // left-bottom
 
-    std::vector<std::pair<Block *, Block *>> symblocks; // if self sym store the same
+    std::vector<std::pair<Block *, Block *>> symblocks; // blocks pair inside the symGroup , SYMG_SELF store same as a pair
 
-    // **TODO need vertical/ horozontal sym line
     SymGroup(const std::string &name, int num_blkspair) : name(name)
     {
         this->num_blkspair = num_blkspair;
         Bcoord = {0, 0};
-        //
     }
 };

@@ -35,6 +35,7 @@ public:
     void floorplanning_sym(int timeLimit);
     void finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
 
+
     /* nodes */
     // the global variable for nodes operate
     std::vector<Node *> init_preorder, init_inorder;
@@ -42,7 +43,6 @@ public:
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> bestArrs;
     int bestCost = INT_MAX;
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> currArrs;
-    // operations
     void getInitArrays();
     std::pair<int, int> perturb(int type, int mode, int id_1, int id_2);
     void simulatedAnnealing(double T_init, double epsilon, double r, int k, double maxRejectRatio);
@@ -66,6 +66,7 @@ public:
         }
     }
     //
-    void printcheck_NodeArray(std::vector<Node *> &arr);
+    void printcheck_NodeArray(const std::vector<Node *> &arr);
     void printcheck_NodesAll();
+    void printcheck_oneBlockNode(const Node *node, const Block *block);
 };

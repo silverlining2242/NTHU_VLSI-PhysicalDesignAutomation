@@ -26,12 +26,11 @@ void InOutput::parseInputFile(const std::string &filename)
 
     while (std::getline(infile, line))
     {
-        //
         // line = strip(line);
         // if (line.empty())
         //     continue;
-        //
-        std::istringstream iss(line); // i/ iiss
+
+        std::istringstream iss(line); 
         std::string word;
         iss >> word;
         /*read hardblocks info*/

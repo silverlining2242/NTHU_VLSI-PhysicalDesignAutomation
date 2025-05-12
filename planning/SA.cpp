@@ -1,6 +1,6 @@
 // #include "SA.hpp"
 
-// // refer to the pseudo-code of the class lecture
+// // this is from previuos homework 
 // std::pair<std::vector<int>, int> SA::simulatedAnnealing(std::vector<int> expression, double T_init, double epsilon, double r, int k, double maxRejectRatio)
 // {
 //     int cost = getCost(expression).second;

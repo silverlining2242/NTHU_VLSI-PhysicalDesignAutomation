@@ -33,13 +33,7 @@ void FP::preAllocateNodes()
         node->h_origin = block->h;
         nodes.emplace_back(node);
     }
-    // sort the nodes group at front, then by height
-    // std::sort(nodes.begin(), nodes.end(), [](const Node *a, const Node *b)
-    //           {
-    //             if(a->type!=b->type)
-    //                         return a->type > b->type;
-    //             return a->height > b->height; });
-    // //
+
     std::stable_sort(nodes.begin(), nodes.end(), [](const Node *a, const Node *b)
                      { return a->type > b->type; }); // as the Node::SYMGROUP > NODE::BLOCK (sort the symgroup at the front)
 
@@ -47,9 +41,7 @@ void FP::preAllocateNodes()
               { return a->height > b->height; }); // only sort the block not symgroup
 
     for (size_t i = 0; i < nodes.size(); i++)
-    {
         nodes[i]->idx = i;
-    }
 
     // 2. blocks inside each symgroup
     for (auto &symgroup : data->symgroups)
@@ -96,7 +88,6 @@ std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> FP::traverseGetArray
 
     return result;
 }
-
 void FP::getPreorder(Node *node, std::vector<Node *> &out)
 {
     if (!node)
@@ -197,7 +188,7 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
     int N = k * sym_nodes[idx].size();
     // timer
     double startTime = clock();
-    int timeLimit = 10; // s
+    int timeLimit = 10; // time for run single SA_sym
 
     do // For many T
     {
@@ -254,19 +245,21 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
 }
 void FP::floorplanning_sym(int timeLimit)
 {
-    /*1. set seed and get initial's */
     int seed = 5487;
     srand(seed);
-
+    std::cout << "---------- SA : symGroups phase ----------\n";
     for (size_t idx = 0; idx < sym_nodes.size(); idx++)
     {
-        // prepare
-        std::pair<std::vector<Node *>, std::vector<Node *>> arrs = getInitArrays_sym(idx); // arr is fur currArrs keep being update
+        /* run each symGroup(sym_nodes arr) */
+        std::cout << "SA: " << idx << "-th symGroup(=sym_nodes[idx] array) :\n";
+        /* 1. get init, and prepare in/pre Map for perturb */
+        std::pair<std::vector<Node *>, std::vector<Node *>> arrs = getInitArrays_sym(idx); // arrs: as currArrs keep being update
         std::pair<std::vector<Node *>, std::vector<Node *>> bestArrs = arrs;
-        int initCost = getCost_sym(arrs);
+        int initCost = getCost_sym(arrs); // getCost init is for building the tree from the initArrs(pre, in)
         int bestCost = INT_MAX;
+        bestCost = initCost;
 
-        // create idxInMap, idxPreMap for each syn_nodes[idx] array
+        // create idxInMap, idxPreMap for each syn_nodes[idx] array -> perturb arrs will also need to update the Map
         std::unordered_map<Node *, int> idxPreMap_sym;
         std::unordered_map<Node *, int> idxInMap_sym;
         for (size_t i = 0; i < sym_nodes[idx].size(); i++)
@@ -274,10 +267,7 @@ void FP::floorplanning_sym(int timeLimit)
             idxPreMap_sym[arrs.first[i]] = i;
             idxInMap_sym[arrs.second[i]] = i;
         }
-        /*get cost*/
-
-        /*2. run for the symGroups SA inside*/
-        // std::cout << "---------- SA : sym_nodes phase ----------\n";
+        /* 2. run SA*/
         double startTime = clock(); // timer: all
         int cnt_SAiter = 0;
         while (true)
@@ -293,13 +283,12 @@ void FP::floorplanning_sym(int timeLimit)
                 break;
             }
         }
-        /* 3. last step*/
-        // TODO: get rotate (check each node's rotate status, and place all -> place symgroups)
-
-        // after above is done we only place half of the symGroup (which is sym_nodes)
-        // assume each sym_Group placed wider shape, and symSelf not being perturbed.
-        // place the mirrored block inside sym_node and set the each sym_node is at (0,0),
-        finalPlace_sym(idx, bestArrs); // place blocks inside one group
+        /* 3. set position of blocks inside one symgroup, symgroup is at (0, 0) */
+        // after above is done we only place half upper part of the symGroup(=sym_nodes[idx]) at at origin (0, 0)
+        // GIVEN sym_Group placed wider shape (in preAllocate), and symSelf not being perturbed (in perturb_sym)
+        // Set position of mirrored blocks in one node as full size (none-half) with the whole node position at (0,0)
+        // -> will shift as node position in finalPlace
+        finalPlace_sym(idx, bestArrs);
     }
 }
 void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs) // will pass bestArr
@@ -307,35 +296,31 @@ void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node
     /* set for the nodes */
     treeSym.buildTree(arrs.first, arrs.second);
     treeSym.setPosition();
-    // get the total w, h of a sym_node
     auto [w, h] = treeSym.getWH();
     std::cout << "treeSym.getWH is h in half. The " << idx << "-th's symNode arrys: area= " << w * h << " = (" << w << ", " << h << " )\n";
-    assert(idx == nodes[idx]->idx && "the sym_nodes are not aligned\n");
-
-    // BUG: the h is only in half !! although i update the node h*2 , but we calculate SA in half of the width height
-    // so after set sym we need to update the node w, h !!
+    assert(idx == nodes[idx]->idx && "the sym_nodes[idx] are not aligned with nodes[idx] \n");
 
     /* set blocks within one sym_node array, assume each sym_node is at (0, 0)*/
     for (auto &node : sym_nodes[idx])
     {
         if (node->type == NodeType::SYMG_PAIR)
         {
-            /*mirror pair at(0, 0) + adjust the symSelf to move it down , and then all shift up by node->h */
-            // symSelf is half height, now assume place whole group at (0, 0)
+            /* represet. node (upper node) all shift up by node->h */
             node->block_N->updateBlock(node->width, node->height, node->x, node->y + h); // finally shift up by h
             node->block_N->updateRotate();
-            // update the mirrored part (mirrored horizontally)
+            /* Mirror Horizontally: origian at (0, 0) to mirrored and then shift up by node-> h*/
             node->block_N_mirror->updateBlock(node->width, node->height, node->x, -node->y - node->height + h); // y_mirror = - y - its height
             node->block_N_mirror->updateRotate();
         }
-        else if (node->type == NodeType::SYMG_SELF)
+        else if (node->type == NodeType::SYMG_SELF) // adjust symSelf
         {
-            node->block_N->updateBlock(node->width, node->height * 2, node->x, -node->height + h); // FIX: the height * 2
+            /* symSelf adjust (it is at y = 0), shift down half of its height */
+            node->block_N->updateBlock(node->width, node->height * 2, node->x, -node->height + h); // FIX: the height * 2, to represent none-half node
             node->block_N->updateRotate();                                                         // as at pre allocate we may change to wider shape
         }
     }
 
-    // update's SymNode-W node_h
+    /* update the node (for one symgroup)'s w, h */
     // as i sort SYMGROUP in front, so the idx in sym_nodes = the idx in nodes
     nodes[idx]->setShape(w, h * 2);
     nodes[idx]->w_origin = w; // update the original will need for rotate detect
@@ -519,8 +504,6 @@ void FP::floorplanning(int timeLimit)
     printcheck_NodesAll();
 
     /*2. run for the symGroups SA inside*/
-    // std::cout << "---------- SA : symGroups phase ----------\n";
-    // TODO: SA for sym
     std::cout << "------- SA : nodes phase -------\n";
     double startTime = clock(); // timer: all
     int cnt_SAiter = 0;
@@ -537,75 +520,82 @@ void FP::floorplanning(int timeLimit)
             break;
         }
     }
-    /* 3. last step*/
-    // TODO: get rotate (check each node's rotate status, and place all -> place symgroups)
+    /* 3. place the nodes */
+    // if node contains block -> directly place
+    // if node contains symgroup -> shift inside block by the nodes position (and rotate using matrix multiplication)
     finalPlace();
 }
 
 void FP::finalPlace()
 {
-    /* set for the nodes */
+    /* use bestArrs to set nodes position */
     treeNode.buildTree(bestArrs.first, bestArrs.second);
     treeNode.setPosition();
     data->calc_area = treeNode.getArea();
-    // need to set the actual block via nodes!
-    // set the block
+    /* above setting nodes, now we set each actual block position based on wrapped outside node*/
     for (auto &node : nodes)
     {
         if (node->type == NodeType::BLOCK)
         {
-            std::cout << "finalPlace the " << node->idx << "-th node in nodes - BLOCK \n";
+            std::cout << "====finalPlace the " << node->idx << "-th node in nodes - BLOCK \n";
             node->block_N->updateBlock(node->width, node->height, node->x, node->y);
             node->block_N->updateRotate();
         }
         else if (node->type == NodeType::SYMGROUP) // update what's inside the block
         {
-            std::cout << "finalPlace the " << node->idx << "-th node in nodes - SYMGROUP\n";
             // decide if node are rotated
             node->updateRotate_N();
-            std::cout << "the " << node->idx << " of SYMGROUP rotate status: " << node->rotate_N << "\n";
-
-            // FIX: critical ! if position is at (0, 0) not  the node->width vector !! -> no need test
-
+            std::cout << "finalPlace the " << node->idx << "-th node in nodes - SYMGROUP, rotate status: " << node->rotate_N << "\n";
+            std::cout << "SYMGROUP node ";
+            printcheck_oneBlockNode(node, nullptr);
             if (node->rotate_N) // within the sym_node, perform each block's coordinate vector rotate(counterwise 90%) + shift -> plus the symGroup (x,y)
             {
                 for (auto &node_B : sym_nodes[node->idx]) // in sym_node only store one of the pair
                 {
-                    std::cout << "node at (0, 0), " << node_B->block_N->name << " at ( " << node_B->block_N->Bcoord.first << ", " << node_B->block_N->Bcoord.second << " )\n";
+                    std::cout << "---rotate node: ";
+                    printcheck_oneBlockNode(node_B, nullptr);
+                    std::cout << "!!!block_N check: ";
+                    printcheck_oneBlockNode(nullptr, node_B->block_N);
 
-                    std::cout << "node new (w, h), (x,y) " << node->width << " " << node->height << " | " << node->x << " " << node->y << "\n";
-                    std::cout << "!!!block_N check: name, (block_N->w,h), (block_N->x,y) " << node_B->block_N->name << " , " << node_B->block_N->w << " " << node_B->block_N->h << " | " << node_B->block_N->Bcoord.first << " " << node_B->block_N->Bcoord.second << "\n";
                     node_B->block_N->updateBlock(node_B->block_N->h, node_B->block_N->w, // change w, h node_B->block_N->h
                                                  -node_B->block_N->Bcoord.second - node_B->block_N->h + node->width + node->x,
                                                  node_B->block_N->Bcoord.first + node->y);
                     node_B->block_N->updateRotate();
 
-                    std::cout << "!!!block_N after: name, (block_N->w,h), (block_N->x,y) " << node_B->block_N->name << " , " << node_B->block_N->w << " " << node_B->block_N->h << " | " << node_B->block_N->Bcoord.first << " " << node_B->block_N->Bcoord.second << "\n";
-                    // what about the self ?
+                    std::cout << "!!!block_N after: ";
+                    printcheck_oneBlockNode(nullptr, node_B->block_N);
+
                     if (node_B->block_N_mirror) // FIX: segfault // BUG: there is flipping result
                     {
-                        std::cout << "!!!block_N_mirror check: name, (block_N->w,h), (block_N->x,y) " << node_B->block_N_mirror->name << " , " << node_B->block_N_mirror->w << " " << node_B->block_N_mirror->h << " | " << node_B->block_N_mirror->Bcoord.first << " " << node_B->block_N_mirror->Bcoord.second << "\n";
+                        std::cout << "!!!block_N_mirror check: ";
+                        printcheck_oneBlockNode(nullptr, node_B->block_N_mirror);
+
                         node_B->block_N_mirror->updateBlock(node_B->block_N_mirror->h, node_B->block_N_mirror->w,
                                                             -node_B->block_N_mirror->Bcoord.second - node_B->block_N_mirror->h + node->width + node->x,
                                                             node_B->block_N_mirror->Bcoord.first + node->y);
                         node_B->block_N_mirror->updateRotate();
 
-                        std::cout << "!!!block_N_mirror after: name, (block_N->w,h), (block_N->x,y) " << node_B->block_N_mirror->name << " , " << node_B->block_N_mirror->w << " " << node_B->block_N_mirror->h << " | " << node_B->block_N_mirror->Bcoord.first << " " << node_B->block_N_mirror->Bcoord.second << "\n";
+                        std::cout << "!!!block_N_mirror after: ";
+                        printcheck_oneBlockNode(nullptr, node_B->block_N_mirror);
                     }
                 }
             }
-            else
+            else // if node not rotate
             {
                 for (auto &node_B : sym_nodes[node->idx]) // in sym_node only store one of the pair
                 {
-                    std::cout << "when the origin at (0, 0), " << node_B->block_N->name << " at ( " << node_B->block_N->Bcoord.first << ", " << node_B->block_N->Bcoord.second << " )\n";
+                    std::cout << "---None rotate node at (0, 0), its block is : ";
+                    printcheck_oneBlockNode(nullptr, node_B->block_N);
+
                     node_B->block_N->updateBlockCoord(node_B->block_N->Bcoord.first + node->x,
                                                       node_B->block_N->Bcoord.second + node->y);
                     if (node_B->block_N_mirror) // FIX: segfault
                         node_B->block_N_mirror->updateBlockCoord(node_B->block_N_mirror->Bcoord.first + node->x,
                                                                  node_B->block_N_mirror->Bcoord.second + node->y);
 
-                    std::cout << "after finalPlace origin at (" << node->x << " , " << node->y << " ), node_B " << node_B->block_N->name << " at(" << node_B->block_N->Bcoord.first << ", " << node_B->block_N->Bcoord.second << ")\n ";
+                    std::cout << "after finalPlace origin at (" << node->x << " , " << node->y << " )\n";
+                    std::cout << "node_B ";
+                    printcheck_oneBlockNode(nullptr, node_B->block_N);
                 }
             }
             std::cout << "====finalPlace the " << node->idx << "-th node in nodes - SYMGROUP IS DONE\n";
@@ -614,7 +604,7 @@ void FP::finalPlace()
 }
 
 /* printcheck */
-void FP::printcheck_NodeArray(std::vector<Node *> &arr)
+void FP::printcheck_NodeArray(const std::vector<Node *> &arr)
 {
     std::cout << "size of arr: " << arr.size() << "\n";
     for (auto &node : arr)
@@ -653,4 +643,16 @@ void FP::printcheck_NodesAll()
     // printcheck_NodeArray(result.first);
     // printcheck_NodeArray(result.second);
     std::cout << "\n======== printcheck_Nodes() DONE ========\n";
+}
+
+void FP::printcheck_oneBlockNode(const Node *node, const Block *block)
+{
+    if (node)
+    {
+        std::cout << node->idx << " -th node (w, h), (x,y) " << node->width << " " << node->height << " | " << node->x << " " << node->y << "\n";
+    }
+    if (block)
+    {
+        std::cout << "name, (block_N->w,h), (block_N->x,y) " << block->name << " , " << block->w << " " << block->h << " | " << block->Bcoord.first << " " << block->Bcoord.second << "\n";
+    }
 }

@@ -22,6 +22,13 @@ $ ./judge.sh
 --How to Run judge in the background and stor to the log
 $nohup ./judge.sh >& job.log &
 
+--How to Run judge in the background using tmux
+$ tmux               # to open tmux session
+$ ./judge.sh         # run the judge in the tmux session
+$ # press 'ctrl + B', and then 'D' to leave the tmux session
+$ tmux ls            # list the current tmux windows
+$ tmux attach -t 0   # resume to the 0-th session
+
 --How to run the executable, -${TESTCASES} -j (run judge or not)
 $ ./run.sh -1 -j
 
