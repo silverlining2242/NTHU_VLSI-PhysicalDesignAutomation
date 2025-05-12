@@ -5,12 +5,6 @@
 #include <sstream>
 #include <cmath>
 #include <algorithm>
-inline std::string strip(std::string input, std::string chars = " \t\r\n")
-{
-    input.erase(0, input.find_first_not_of(chars));
-    input.erase(input.find_last_not_of(chars) + 1);
-    return input;
-}
 
 void InOutput::parseInputFile(const std::string &filename)
 {
@@ -26,10 +20,6 @@ void InOutput::parseInputFile(const std::string &filename)
 
     while (std::getline(infile, line))
     {
-        // line = strip(line);
-        // if (line.empty())
-        //     continue;
-
         std::istringstream iss(line); 
         std::string word;
         iss >> word;

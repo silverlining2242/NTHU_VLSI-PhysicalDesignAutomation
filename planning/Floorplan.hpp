@@ -17,8 +17,8 @@ class FP
     std::vector<int> arr_self;                  // store each sym_nodes has how many number of self sym block
     BStarTree<int> treeNode;                    // node
     BStarTree<int> treeSym;                     // block within sym
-    void preAllocateNodes();
-    std::unordered_map<Node *, int> idxPreMap; // key: Nodes* , value: idx of currArrs.first(preorder)
+    void preAllocateNodes();                    // **critical for optimize
+    std::unordered_map<Node *, int> idxPreMap;  // key: Nodes* , value: idx of currArrs.first(preorder)
     std::unordered_map<Node *, int> idxInMap;
 
 public:
@@ -34,7 +34,6 @@ public:
     void simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, double T_init, double epsilon, double r, int k, double maxRejectRatio);
     void floorplanning_sym(int timeLimit);
     void finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
-
 
     /* nodes */
     // the global variable for nodes operate
@@ -65,8 +64,9 @@ public:
                 delete node;
         }
     }
-    //
+    /* printcheck */
     void printcheck_NodeArray(const std::vector<Node *> &arr);
+    void printcheck_PreInArrs(const std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> &arrs);
     void printcheck_NodesAll();
     void printcheck_oneBlockNode(const Node *node, const Block *block);
 };

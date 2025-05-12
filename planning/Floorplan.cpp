@@ -33,13 +33,14 @@ void FP::preAllocateNodes()
         node->h_origin = block->h;
         nodes.emplace_back(node);
     }
-
+    // as the Node::SYMGROUP > NODE::BLOCK (sort the symgroup at the front)
     std::stable_sort(nodes.begin(), nodes.end(), [](const Node *a, const Node *b)
-                     { return a->type > b->type; }); // as the Node::SYMGROUP > NODE::BLOCK (sort the symgroup at the front)
+                     { return a->type > b->type; });
 
+    // only sort the block not symgroup
     std::sort(nodes.begin() + data->num_symGroups, nodes.end(), [](const Node *a, const Node *b)
-              { return a->height > b->height; }); // only sort the block not symgroup
-
+              { return a->height > b->height; });
+    // the idx of the init nodes
     for (size_t i = 0; i < nodes.size(); i++)
         nodes[i]->idx = i;
 
@@ -69,7 +70,8 @@ void FP::preAllocateNodes()
                 node->setShape(block->w, block->h / 2); // half the height of symgroup
                 sym_nodes.back().emplace_back(node);
             }
-            // sort the block within the sym_node (sort the self to the front)
+            // sort the block within the sym_node
+            //** SYMG_SELF must be at the front (self is at left most node in the tree to be on horizontal sym line)
             std::sort(sym_nodes.back().begin(), sym_nodes.back().end(), [](const Node *a, const Node *b)
                       { if(a->type!=b->type)
                             return a->type > b->type;
@@ -77,8 +79,10 @@ void FP::preAllocateNodes()
         }
         arr_self.emplace_back(cnt_self);
     }
+    //
+    printcheck_NodesAll();
 }
-// tree
+/* tree operation*/
 std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> FP::traverseGetArrays(Node *root)
 {
     std::pair<std::vector<Node *>, std::vector<Node *>> result;
@@ -110,7 +114,7 @@ std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> FP::getInitArrays_sy
     std::pair<std::vector<Node *>, std::vector<Node *>> arrs;
     int len_symgroup = sym_nodes[idx].size();
     int len_self = arr_self[idx];
-    // e.g pre 012456 in: (210)(6543)
+    // e.g pre 0123456 in: (210)(6543) with 012 is self
     // pre order (in sequence, as it's sort by self/ width)
     for (auto &node : sym_nodes[idx])
         arrs.first.emplace_back(node);
@@ -129,10 +133,10 @@ std::pair<int, int> FP::perturb_sym(int idx, std::vector<Node *> &preorder, std:
     int len_size = data->symgroups[idx]->num_blkspair;
     int test = sym_nodes[idx].size();
     assert(len_size == test && "symgroups and symnodes not aligned\n");
-    // get the index
+    // get the index -> //** NOT select the SYMG_SELF
     if (mode == 0) // mode=0 get random / mode=1 use argument to revert
     {
-        id_1 = rand() % (len_size - len_self) + len_self; // len_size not included, len_self is included
+        id_1 = rand() % (len_size - len_self) + len_self; // index in [len_self, len_size)
         id_2 = rand() % (len_size - len_self) + len_self;
         while (id_1 == id_2)
             id_2 = rand() % (len_size - len_self) + len_self;
@@ -145,7 +149,7 @@ std::pair<int, int> FP::perturb_sym(int idx, std::vector<Node *> &preorder, std:
 
         return {id_1, -1};
     }
-    else if (type == 1) // Opt2: Swap two module
+    else if (type == 1) // Opt2: Swap two module (in pre all swap)
     {
         // perform swap of in and pre
         std::pair<Node *, Node *> temp_PreNode = {preorder[id_1], preorder[id_2]}; // two Node * being swap in pre_order
@@ -159,6 +163,14 @@ std::pair<int, int> FP::perturb_sym(int idx, std::vector<Node *> &preorder, std:
         idxInMap_sym[temp_PreNode.second] = temp_Inidx.first;
 
         return {id_1, id_2}; // return the index of preorder that changed .
+    }
+    else if (type == 2) // Opt3: only swap (inorder, preorder fixed)
+    {
+        std::pair<Node *, Node *> temp_InNode = {inorder[id_1], inorder[id_2]};
+        std::swap(inorder[id_1], inorder[id_2]);
+        idxInMap_sym[temp_InNode.first] = id_2;
+        idxInMap_sym[temp_InNode.second] = id_1;
+        return {id_1, id_2};
     }
     else
         return {-1, -1};
@@ -234,7 +246,7 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
             }
             else
             {
-                // revert the change
+                // revert the change -> swap same thing again
                 idPair = perturb_sym(idx, arrs.first, arrs.second, type, 1, idPair.first, idPair.second, idxPreMap_sym, idxInMap_sym);
                 ++reject;
             }
@@ -403,6 +415,14 @@ std::pair<int, int> FP::perturb(int type, int mode, int id_1, int id_2)
 
         return {id_1, id_2}; // return the index of preorder that changed .
     }
+    else if (type == 2) // Opt3: only swap inorder, preorder fixed)
+    {
+        std::pair<Node *, Node *> temp_InNode = {currArrs.second[id_1], currArrs.second[id_2]};
+        std::swap(currArrs.second[id_1], currArrs.second[id_2]);
+        idxInMap[temp_InNode.first] = id_2;
+        idxInMap[temp_InNode.second] = id_1;
+        return {id_1, id_2};
+    }
     else
         return {-1, -1};
 }
@@ -447,7 +467,7 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
                 return;
             }
 
-            int type = rand() % 2;
+            int type = rand() % 3;
             std::pair<int, int> idPair = perturb(type, 0, -1, -1); // arrays perturb currArrays
 
             if (idPair == std::pair<int, int>{-1, -1}) // DEBUG
@@ -497,14 +517,16 @@ void FP::floorplanning(int timeLimit)
     /*1. set seed and get initial's */
     int seed = 5487;
     srand(seed);
-
-    getInitArrays();
+    getInitArrays(); // can build the tree
     initCost = getCost();
 
-    printcheck_NodesAll();
+    std::cout << "The init_Arrs: ";
+    std::pair<std::vector<Node *>, std::vector<Node *>> init_Arrs = {init_preorder, init_inorder};
+    printcheck_PreInArrs(init_Arrs);
 
     /*2. run for the symGroups SA inside*/
     std::cout << "------- SA : nodes phase -------\n";
+
     double startTime = clock(); // timer: all
     int cnt_SAiter = 0;
     while (true)
@@ -630,12 +652,7 @@ void FP::printcheck_NodesAll()
         std::cout << "The  " << cnt++ << " -th sym_nodes, has " << arr_self[cnt_arrSelf++] << " 's self sym block.  (Use upper block, self's height is in half)\n";
         printcheck_NodeArray(arrs);
     }
-    //
-    std::cout << "\n[ Initial init_preorder and init_inorder array: ]\n ";
-    printcheck_NodeArray(init_preorder);
-    printcheck_NodeArray(init_inorder);
-
-    /* traverse */
+    /* to check the tree traverse function */
     // std::cout << "\ntest the traverse tree: \n";
     // std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> result;
     // treeNode.buildTree(init_preorder, init_inorder);
@@ -643,6 +660,13 @@ void FP::printcheck_NodesAll()
     // printcheck_NodeArray(result.first);
     // printcheck_NodeArray(result.second);
     std::cout << "\n======== printcheck_Nodes() DONE ========\n";
+}
+
+void FP::printcheck_PreInArrs(const std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> &arrs)
+{
+    std::cout << "[ preorder and inorder array: ]\n ";
+    printcheck_NodeArray(arrs.first);
+    printcheck_NodeArray(arrs.second);
 }
 
 void FP::printcheck_oneBlockNode(const Node *node, const Block *block)
