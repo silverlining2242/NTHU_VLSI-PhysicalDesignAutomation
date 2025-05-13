@@ -58,7 +58,7 @@ void FP::preAllocateNodes()
                 Node *node = new Node(NodeType::SYMG_PAIR, block, nullptr);
                 node->block_N_mirror = pair.first; // will take right/ upper part to run and store it's mirrored pair
                 node->setShape(block->w, block->h);
-                node->w_best = block->w; // FIX:
+                node->w_best = block->w; // FIX: critical save best w, h
                 node->h_best = block->h;
                 sym_nodes.back().emplace_back(node); // .back() to get the last element
             }
@@ -67,10 +67,10 @@ void FP::preAllocateNodes()
                 cnt_self++;
                 const auto &block = pair.second;
                 Node *node = new Node(NodeType::SYMG_SELF, block, nullptr);
-                if (node->block_N->h > node->block_N->w) // change the symSelf to wider shape
+                if (node->block_N->h > node->block_N->w) //* change the symSelf to wider shape
                     node->block_N->updateBlock(node->block_N->h, node->block_N->w, 0, 0);
-                node->setShape(block->w, block->h / 2); // half the height of symgroup
-                node->w_best = block->w;                // FIX:
+                node->setShape(block->w, block->h / 2); //* half the height of symgroup
+                node->w_best = block->w;                // FIX: critical save best w, h
                 node->h_best = block->h;
                 sym_nodes.back().emplace_back(node);
             }
@@ -195,9 +195,6 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
     // bestArrs = arrs;
     // bestCost = currCost;
 
-    // if (bestCost == 0) // if finding the arbitrary best
-    //     return {bestExpression, bestCost};
-
     double T = T_init;
     int MT = 0, uphill = 0, reject = 0;
     int N = k * sym_nodes[idx].size();
@@ -240,7 +237,7 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
                     bestCost = currCost;
                     // if (bestCost == 0) // if finding the absolute best
                     //     return;
-                    updateArrsWH(bestArrs); ////FIX: save w. h
+                    updateArrsWH(bestArrs); ////FIX: critical save w. h
                 }
             }
             else
@@ -290,24 +287,6 @@ void FP::floorplanning_sym(int timeLimit, int time_oneSA, int iter_sym)
             // if (timeUse > timeLimit)
             // {
             //     std::cout << "time up for SA symNodes phase !!\n";
-
-            //     std::cout << "!!DEBUG---------- for best\n";
-            //     std::cout << "!!DEBUG: lastest Iteration " << cnt_SAiter << " for symnodes phase. bestCost: " << bestCost << "\n";
-            //     std::cout << "!!DEBUG: the best Array: ";
-            //     printcheck_PreInArrs(bestArrs);
-            //     std::cout << "!!DEBUG: bestArrs calc here in time up\n";
-            //     treeSym.buildTree(bestArrs.first, bestArrs.second);
-            //     treeSym.setPosition();
-            //     int test = treeSym.getArea();
-            //     std::cout << "!!DEBUG: calc bestCost : " << test << "\n";
-            //     std::cout << "!!DEBUG----------- for the curr\n";
-            //     std::cout << "!!DEBUG: the curr Array: ";
-            //     printcheck_PreInArrs(arrs);
-            //     std::cout << "!!DEBUG: currArrs calc here in time up\n";
-            //     treeSym.buildTree(arrs.first, arrs.second);
-            //     treeSym.setPosition();
-            //     int test2 = treeSym.getArea();
-            //     std::cout << "!!DEBUG: calc currCost : " << test2 << "\n";
             //     break;
             // }
             simulatedAnnealing_sym(idx, arrs, bestArrs, bestCost, idxPreMap_sym, idxInMap_sym, 1000, 1, 0.95, 5, 1, time_oneSA);
@@ -322,9 +301,9 @@ void FP::floorplanning_sym(int timeLimit, int time_oneSA, int iter_sym)
 }
 void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs) // will pass bestArr
 {
-    for (auto &node : sym_nodes[idx]) // only half of it
+    for (auto &node : sym_nodes[idx]) // retrieve the best w, h from each node before build tree
     {
-        node->updateBestWH(1); // FIX: save w. h
+        node->updateBestWH(1); // FIX: critical save w. h
     }
     /* set for the nodes */
     treeSym.buildTree(arrs.first, arrs.second);
@@ -351,7 +330,7 @@ void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node
         else if (node->type == NodeType::SYMG_SELF) // adjust symSelf
         {
             /* symSelf adjust (it is at y = 0), shift down half of its height */
-            node->block_N->updateBlock(node->width, node->height * 2, node->x, -node->height + h); // FIX: the height * 2, to represent none-half node
+            node->block_N->updateBlock(node->width, node->height * 2, node->x, -node->height + h); // *FIX: the height * 2, to represent none-half node
             node->block_N->updateRotate();                                                         // as at pre allocate we may change to wider shape
         }
     }
@@ -368,8 +347,8 @@ void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node
 }
 
 /* All nodes */
-
-std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> FP::getInitArrays() // complete binary tree
+// complete binary tree for init
+std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> FP::getInitArrays() 
 {
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> initArrs;
 
@@ -393,8 +372,6 @@ std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> FP::getInitArrays() 
 
     preorder(0);
     inorder(0);
-    // set the curr = Init
-    // currArrs = initArrs;
 
     // update the unordered Map for giving Nodes* get index
     for (size_t i = 0; i < initArrs.first.size(); i++)
@@ -479,7 +456,7 @@ void FP::simulatedAnnealing(int &bestCost, double T_init, double epsilon, double
         MT = uphill = reject = 0;
         do // For one T
         {
-            // double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC; // run to the end 
+            // double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC; // run to the end
             // if (timeUse > time_oneSA) {return;}
 
             int type = rand() % 3;
@@ -538,7 +515,7 @@ void FP::floorplanning(int timeLimit, int time_oneSA)
     /*1. set seed and get initial's */
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> initArrs = getInitArrays(); // can build the tree
     int initCost = getCost(initArrs);
-    currArrs = initArrs;
+    currArrs = initArrs; //set init = curr
     int bestCost = INT_MAX;
     // DEBUG
     std::cout << "\n\n!!!DEBUG: initCost = " << initCost << "\n";
@@ -557,24 +534,7 @@ void FP::floorplanning(int timeLimit, int time_oneSA)
         double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC;
         if (timeUse > timeLimit)
         {
-            std::cout << "time up for SA nodes phase !!\n";
-            std::cout << "\n!!DEBUG---------- for best\n";
-            std::cout << "!!DEBUG: lastest Iteration " << cnt_SAiter << " for nodes phase. bestCost: " << bestCost << "\n";
-            std::cout << "!!DEBUG: the best Array: ";
-            printcheck_PreInArrs(bestArrs);
-            std::cout << "!!DEBUG: currArrs calc here in time up\n";
-            treeNode.buildTree(bestArrs.first, bestArrs.second);
-            treeNode.setPosition();
-            int test = treeNode.getArea();
-            std::cout << "\n!!DEBUG: calc here in time up the finalPlace bestCost : " << test << "\n";
-            std::cout << "\n!!DEBUG----------- for the curr\n";
-            std::cout << "!!DEBUG: the curr Array: ";
-            printcheck_PreInArrs(currArrs);
-            std::cout << "!!DEBUG: currArrs calc here in time up\n";
-            treeNode.buildTree(currArrs.first, currArrs.second);
-            treeNode.setPosition();
-            int test2 = treeNode.getArea();
-            std::cout << "\n!!DEBUG: calc here in time up the finalPlace bestCost : " << test2 << "\n";
+            // std::cout << "time up for SA nodes phase !!\n";
             break;
         }
         simulatedAnnealing(bestCost, 1000, 1, 0.95, 5, 1, time_oneSA);
@@ -614,7 +574,8 @@ void FP::finalPlace()
         {
             // decide if node are rotated
             node->updateRotate_N();
-            if (node->rotate_N) // within the sym_node, perform each block's coordinate vector rotate(counterwise 90%) + shift -> plus the symGroup (x,y)
+            // within the sym_node, perform each block's coordinate vector rotate(counterwise 90%) + shift -> plus the symGroup (x,y)
+            if (node->rotate_N) 
             {
                 for (auto &node_B : sym_nodes[node->idx]) // in sym_node only store one of the pair
                 {
