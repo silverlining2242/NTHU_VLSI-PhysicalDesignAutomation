@@ -257,7 +257,7 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
 
     return;
 }
-void FP::floorplanning_sym(int timeLimit, int time_oneSA)
+void FP::floorplanning_sym(int timeLimit, int time_oneSA, int iter_sym)
 {
     std::cout << "---------- SA : symGroups phase ----------\n";
     for (size_t idx = 0; idx < sym_nodes.size(); idx++)
@@ -281,7 +281,7 @@ void FP::floorplanning_sym(int timeLimit, int time_oneSA)
         }
         /* 2. run SA*/
         double startTime = clock(); // timer: all
-        int cnt_SAiter = 50;
+        int cnt_SAiter = iter_sym;
         while (cnt_SAiter--)
         {
             // std::cout << "!!DEBUG: Iteration " << cnt_SAiter << " for symnodes phase. bestCost upon timeup: " << bestCost << "\n";
@@ -657,11 +657,11 @@ void FP::updateArrsWH(std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>
 }
 
 /* run_all*/
-void FP::floorplanning_all(int seed, int symTime, int symTimeOneSA, int time, int timeOneSA)
+void FP::floorplanning_all(int seed, int symTime, int symTimeOneSA, int time, int timeOneSA, int cnt_SAiter)
 {
     seed = 5487;
     srand(seed);
-    floorplanning_sym(symTime, symTimeOneSA);
+    floorplanning_sym(symTime, symTimeOneSA, cnt_SAiter);
     floorplanning(time, timeOneSA);
 }
 

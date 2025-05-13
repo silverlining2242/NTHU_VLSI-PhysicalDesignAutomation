@@ -13,13 +13,15 @@
 /*cleaner*/
 int main(int argc, char *argv[])
 {
-    if (argc != 3)
-    {
-        std::cout << "Usage: ./hw4 <input_file> <output_file>" << std::endl;
-        exit(-1);
-    }
+    // if (argc != 3)
+    // {
+    //     std::cout << "Usage: ./hw4 <input_file> <output_file>" << std::endl;
+    //     exit(-1);
+    // }
     std::string inputFile = argv[1];
     std::string outputFile = argv[2];
+    // int cnt_iter = std::stoi(argv[3]);
+    // std::cout << "----------------------cnt_iter: " << cnt_iter << "\n";
 
     /* 1. parse input data*/
     Data data;
@@ -27,9 +29,14 @@ int main(int argc, char *argv[])
     io.parseInputFile(inputFile);
     io.printcheck_input();
 
+    /* note*/
+    // iter count for symgroup public 2 -> 40 cnt for symsa, seems 18 cnt for SAis the best: 608880 (5487, 3, 0, 30, 0, 40);
+    // iter cout for symgroup public 3 -> 40(5487, 5, 0, 45, 0, 40)
+
     /* 2. Floorplanning*/
     FP fp(&data);
-    fp.floorplanning_all(5487, 3, 0, 30, 0); // 0, 0 as single SA will run to end
+    fp.floorplanning_all(5487, 3, 0, 30, 0, 40); // 0, 0 as single SA will run to end
+    // set to 120 s
 
     /* 3. output result*/
     io.WriteOutput(outputFile);
