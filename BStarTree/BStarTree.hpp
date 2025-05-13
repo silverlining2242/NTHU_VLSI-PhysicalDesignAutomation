@@ -123,7 +123,7 @@ struct Node
     T x, y;
     T width, height;
     T w_origin, h_origin;
-    T w_best = 0, h_best = 0;
+    T w_best = 0, h_best = 0; //FIX
     Node *lchild, *rchild;
     //* ADD:
     int type; // 0: blocks 1: sysGroup 2: sysGroup-pair 3: sysGroup-self

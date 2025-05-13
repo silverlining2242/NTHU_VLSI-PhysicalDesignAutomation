@@ -10,7 +10,7 @@
 #include "BStarTree/BStarTree.hpp"
 #include "timer.hpp"
 #define PRINT
-
+/*cleaner*/
 int main(int argc, char *argv[])
 {
     if (argc != 3)
@@ -29,10 +29,7 @@ int main(int argc, char *argv[])
 
     /* 2. Floorplanning*/
     FP fp(&data);
-    // fp.seed = 5487;
-    // fp.floorplanning_sym(5, 1);
-    // fp.floorplanning(30, 10); // 30s is better than 250s !
-    fp.floorplanning_all(5487, 3, 10, 30, 10);
+    fp.floorplanning_all(5487, 3, 0, 30, 0); // 0, 0 as single SA will run to end
 
     /* 3. output result*/
     io.WriteOutput(outputFile);

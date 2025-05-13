@@ -32,20 +32,17 @@ public:
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> getInitArrays_sym(int idx);
     std::pair<int, int> perturb_sym(int idx, std::vector<Node *> &preorder, std::vector<Node *> &ineorder, int type, int mode, int id_1, int id_2, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym);
     int getCost_sym(std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
-    void simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA);
+    void simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int &bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA);
     void floorplanning_sym(int timeLimit, int time_oneSA);
     void finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
 
     /* nodes */
     // the global variable for nodes operate
-    std::vector<Node *> init_preorder, init_inorder;
-    // int initCost = INT_MAX;
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> bestArrs;
-    int bestCost = INT_MAX;
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> currArrs;
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> getInitArrays();
     std::pair<int, int> perturb(int type, int mode, int id_1, int id_2);
-    void simulatedAnnealing(double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA);
+    void simulatedAnnealing(int &bestCost, double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA);
     int getCost(std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> &arrs);
     void floorplanning(int timeLimit, int time_oneSA);
     void finalPlace();
