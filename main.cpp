@@ -33,11 +33,13 @@ int main(int argc, char *argv[])
     // iter count
     // for symgroup public 2 -> 40    (5487, 3, 0, 30, 0, 40);
     // for symgroup public 3 -> 1000  (5487, 3, 0, 30, 0, 1000);
-    int cnt_iter = 1000;
+    int cnt_iter = 500;
     if (inputFile.find("public2") != std::string::npos)
         cnt_iter = 40;
     else if (inputFile.find("public3") != std::string::npos)
         cnt_iter = 1000;
+    else if (inputFile.find("public1") != std::string::npos)
+        cnt_iter = 40;
 
     /* 2. Floorplanning*/
     FP fp(&data);
