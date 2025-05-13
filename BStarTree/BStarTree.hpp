@@ -123,6 +123,7 @@ struct Node
     T x, y;
     T width, height;
     T w_origin, h_origin;
+    T w_best = 0, h_best = 0;
     Node *lchild, *rchild;
     //* ADD:
     int type; // 0: blocks 1: sysGroup 2: sysGroup-pair 3: sysGroup-self
@@ -172,6 +173,19 @@ struct Node
     void updateRotate_N()
     {
         rotate_N = (this->width == this->w_origin) ? 0 : 1;
+    }
+    void updateBestWH(int mode)
+    {
+        if (mode == 0) // copy curr to best 
+        {
+            w_best = width;
+            h_best = height;
+        }
+        else if (mode == 1) // copy best to curr
+        {
+            width = w_best;
+            height = h_best;
+        }
     }
 };
 

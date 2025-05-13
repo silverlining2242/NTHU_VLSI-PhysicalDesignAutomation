@@ -249,6 +249,7 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
                     bestCost = currCost;
                     // if (bestCost == 0) // if finding the arbitrary best
                     //     return;
+                    // updateArrsWH(bestArrs);
                 }
             }
             else
@@ -316,6 +317,11 @@ void FP::floorplanning_sym(int timeLimit, int time_oneSA)
 void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs) // will pass bestArr
 {
     /* set for the nodes */
+    // for (size_t i = 0; i < arrs.first.size(); ++i)
+    // {
+    //     arrs.first[i]->updateBestWH(1);
+    //     arrs.second[i]->updateBestWH(1);
+    // }
     treeSym.buildTree(arrs.first, arrs.second);
     treeSym.setPosition();
     auto [w, h] = treeSym.getWH();
@@ -511,6 +517,7 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
                     bestCost = currCost;
                     // if (bestCost == 0) // if finding the arbitrary best
                     //     return;
+                    updateArrsWH(bestArrs);
                 }
             }
             else
@@ -525,6 +532,8 @@ void FP::simulatedAnnealing(double T_init, double epsilon, double r, int k, doub
 
     // for next round SA's currArrs !
     currArrs = bestArrs; // FIX: critical !! best not update
+    // updateArrsWH(currArrs); // *DO NOT add this
+
     // currCost = bestCost;
     // std::cout << "\n!!DEBUG---------- in side each SA, the bestCost: " << bestCost << "\n";
     // std::cout << "!!DEBUG: the best Array: ";
@@ -576,7 +585,7 @@ void FP::floorplanning(int timeLimit, int time_oneSA)
             treeNode.buildTree(currArrs.first, currArrs.second);
             treeNode.setPosition();
             int test2 = treeNode.getArea();
-            std::cout << "\n!!DEBUG: calc here in time up the finalPlace bestCost : " << test2 << "\n"; 
+            std::cout << "\n!!DEBUG: calc here in time up the finalPlace bestCost : " << test2 << "\n";
             break;
         }
         simulatedAnnealing(1000, 1, 0.95, 5, 1, time_oneSA);
@@ -592,6 +601,12 @@ void FP::finalPlace()
     /* use bestArrs to set nodes position */
     std::cout << "!!DEBUG: in finall place the best Array: ";
     printcheck_PreInArrs(bestArrs);
+    //
+    for (size_t i = 0; i < bestArrs.first.size(); ++i)
+    {
+        bestArrs.first[i]->updateBestWH(1);
+        bestArrs.second[i]->updateBestWH(1);
+    }
 
     treeNode.buildTree(bestArrs.first, bestArrs.second);
     treeNode.setPosition();
@@ -610,38 +625,21 @@ void FP::finalPlace()
         {
             // decide if node are rotated
             node->updateRotate_N();
-            std::cout << "finalPlace the " << node->idx << "-th node in nodes - SYMGROUP, rotate status: " << node->rotate_N << "\n";
-            std::cout << "SYMGROUP node ";
-            printcheck_oneBlockNode(node, nullptr);
             if (node->rotate_N) // within the sym_node, perform each block's coordinate vector rotate(counterwise 90%) + shift -> plus the symGroup (x,y)
             {
                 for (auto &node_B : sym_nodes[node->idx]) // in sym_node only store one of the pair
                 {
-                    std::cout << "---rotate node: ";
-                    printcheck_oneBlockNode(node_B, nullptr);
-                    std::cout << "!!!block_N check: ";
-                    printcheck_oneBlockNode(nullptr, node_B->block_N);
-
                     node_B->block_N->updateBlock(node_B->block_N->h, node_B->block_N->w, // change w, h node_B->block_N->h
                                                  -node_B->block_N->Bcoord.second - node_B->block_N->h + node->width + node->x,
                                                  node_B->block_N->Bcoord.first + node->y);
                     node_B->block_N->updateRotate();
 
-                    std::cout << "!!!block_N after: ";
-                    printcheck_oneBlockNode(nullptr, node_B->block_N);
-
                     if (node_B->block_N_mirror) // FIX: segfault // BUG: there is flipping result
                     {
-                        std::cout << "!!!block_N_mirror check: ";
-                        printcheck_oneBlockNode(nullptr, node_B->block_N_mirror);
-
                         node_B->block_N_mirror->updateBlock(node_B->block_N_mirror->h, node_B->block_N_mirror->w,
                                                             -node_B->block_N_mirror->Bcoord.second - node_B->block_N_mirror->h + node->width + node->x,
                                                             node_B->block_N_mirror->Bcoord.first + node->y);
                         node_B->block_N_mirror->updateRotate();
-
-                        std::cout << "!!!block_N_mirror after: ";
-                        printcheck_oneBlockNode(nullptr, node_B->block_N_mirror);
                     }
                 }
             }
@@ -649,18 +647,11 @@ void FP::finalPlace()
             {
                 for (auto &node_B : sym_nodes[node->idx]) // in sym_node only store one of the pair
                 {
-                    std::cout << "---None rotate node at (0, 0), its block is : ";
-                    printcheck_oneBlockNode(nullptr, node_B->block_N);
-
                     node_B->block_N->updateBlockCoord(node_B->block_N->Bcoord.first + node->x,
                                                       node_B->block_N->Bcoord.second + node->y);
                     if (node_B->block_N_mirror) // FIX: segfault
                         node_B->block_N_mirror->updateBlockCoord(node_B->block_N_mirror->Bcoord.first + node->x,
                                                                  node_B->block_N_mirror->Bcoord.second + node->y);
-
-                    std::cout << "after finalPlace origin at (" << node->x << " , " << node->y << " )\n";
-                    std::cout << "node_B ";
-                    printcheck_oneBlockNode(nullptr, node_B->block_N);
                 }
             }
         }
@@ -677,6 +668,14 @@ void FP::finalPlace()
 //         bestArrs.second[i]->copy_Node(refArrs.second[i]);
 //     }
 // }
+void FP::updateArrsWH(std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> &arrs)
+{
+    for (size_t i = 0; i < arrs.first.size(); ++i)
+    {
+        arrs.first[i]->updateBestWH(0);
+        arrs.second[i]->updateBestWH(0);
+    }
+}
 
 /* run_all*/
 void FP::floorplanning_all(int seed, int symTime, int symTimeOneSA, int time, int timeOneSA)

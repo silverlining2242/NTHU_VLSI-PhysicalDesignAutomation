@@ -49,6 +49,8 @@ public:
     int getCost(std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> &arrs);
     void floorplanning(int timeLimit, int time_oneSA);
     void finalPlace();
+    // update arrs WH
+    void updateArrsWH(std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> &arrs);
 
     /* run_all */
     void floorplanning_all(int seed, int symTime, int symTimeOneSA, int time, int timeOneSA);
