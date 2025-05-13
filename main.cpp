@@ -32,7 +32,7 @@ int main(int argc, char *argv[])
     // fp.seed = 5487;
     // fp.floorplanning_sym(5, 1);
     // fp.floorplanning(30, 10); // 30s is better than 250s !
-    fp.floorplanning_all(5487, 5, 1, 30, 10);
+    fp.floorplanning_all(5487, 3, 10, 30, 10);
 
     /* 3. output result*/
     io.WriteOutput(outputFile);

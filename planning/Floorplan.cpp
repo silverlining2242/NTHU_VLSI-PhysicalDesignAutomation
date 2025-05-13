@@ -58,6 +58,8 @@ void FP::preAllocateNodes()
                 Node *node = new Node(NodeType::SYMG_PAIR, block, nullptr);
                 node->block_N_mirror = pair.first; // will take right/ upper part to run and store it's mirrored pair
                 node->setShape(block->w, block->h);
+                node->w_best = block->w; // FIX:
+                node->h_best = block->h;
                 sym_nodes.back().emplace_back(node); // .back() to get the last element
             }
             else // symgroup-self
@@ -68,6 +70,8 @@ void FP::preAllocateNodes()
                 if (node->block_N->h > node->block_N->w) // change the symSelf to wider shape
                     node->block_N->updateBlock(node->block_N->h, node->block_N->w, 0, 0);
                 node->setShape(block->w, block->h / 2); // half the height of symgroup
+                node->w_best = block->w;                // FIX:
+                node->h_best = block->h;
                 sym_nodes.back().emplace_back(node);
             }
             // sort the block within the sym_node
@@ -149,7 +153,6 @@ std::pair<int, int> FP::perturb_sym(int idx, std::vector<Node *> &preorder, std:
         while (id_1 == id_2)
             id_2 = rand() % (len_size - len_self) + len_self;
     }
-
     // start perturb
     if (type == 0) // Opt1: rotate a none-self module  (twoArrys not change !)
     {
@@ -249,7 +252,7 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
                     bestCost = currCost;
                     // if (bestCost == 0) // if finding the arbitrary best
                     //     return;
-                    // updateArrsWH(bestArrs);
+                    updateArrsWH(bestArrs); ////FIX: save w. h
                 }
             }
             else
@@ -274,14 +277,14 @@ void FP::floorplanning_sym(int timeLimit, int time_oneSA)
     for (size_t idx = 0; idx < sym_nodes.size(); idx++)
     {
         /* run each symGroup(sym_nodes arr) */
-        std::cout << "SA: " << idx << "-th symGroup(=sym_nodes[idx] array) :\n";
+
         /* 1. get init, and prepare in/pre Map for perturb */
         std::pair<std::vector<Node *>, std::vector<Node *>> arrs = getInitArrays_sym(idx); // arrs: as currArrs keep being update
         std::pair<std::vector<Node *>, std::vector<Node *>> bestArrs = arrs;
         int initCost = getCost_sym(arrs); // getCost init is for building the tree from the initArrs(pre, in)
         int bestCost = initCost;
-        // std::cout << "!!DEBUG: the initCost in symNode: " << initCost << "\n";
-
+        std::cout << "\n!!DEBUG: the initCost in symNode: " << initCost << "\n";
+        std::cout << "SA: " << idx << "-th symGroup(=sym_nodes[idx] array) :\n";
         // create idxInMap, idxPreMap for each syn_nodes[idx] array -> perturb arrs will also need to update the Map
         std::unordered_map<Node *, int> idxPreMap_sym;
         std::unordered_map<Node *, int> idxInMap_sym;
@@ -292,19 +295,36 @@ void FP::floorplanning_sym(int timeLimit, int time_oneSA)
         }
         /* 2. run SA*/
         double startTime = clock(); // timer: all
-        int cnt_SAiter = 0;
-        while (true)
+        int cnt_SAiter = 50;
+        while (cnt_SAiter--)
         {
-            simulatedAnnealing_sym(idx, arrs, bestArrs, bestCost, idxPreMap_sym, idxInMap_sym, 1000, 1, 0.95, 5, 1, time_oneSA);
-
+            // std::cout << "!!DEBUG: Iteration " << cnt_SAiter << " for symnodes phase. bestCost upon timeup: " << bestCost << "\n";
+            // cnt_SAiter++;
             double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC;
-            if (timeUse > timeLimit)
-            {
-                // std::cout << "!!DEBUG: Iteration " << cnt_SAiter << " for symnodes phase. bestCost upon timeup: " << bestCost << "\n";
-                cnt_SAiter++;
-                std::cout << "time up for SA symNodes phase !!\n";
-                break;
-            }
+            // if (timeUse > timeLimit)
+            // {
+            //     std::cout << "time up for SA symNodes phase !!\n";
+
+            //     std::cout << "!!DEBUG---------- for best\n";
+            //     std::cout << "!!DEBUG: lastest Iteration " << cnt_SAiter << " for symnodes phase. bestCost: " << bestCost << "\n";
+            //     std::cout << "!!DEBUG: the best Array: ";
+            //     printcheck_PreInArrs(bestArrs);
+            //     std::cout << "!!DEBUG: bestArrs calc here in time up\n";
+            //     treeSym.buildTree(bestArrs.first, bestArrs.second);
+            //     treeSym.setPosition();
+            //     int test = treeSym.getArea();
+            //     std::cout << "!!DEBUG: calc bestCost : " << test << "\n";
+            //     std::cout << "!!DEBUG----------- for the curr\n";
+            //     std::cout << "!!DEBUG: the curr Array: ";
+            //     printcheck_PreInArrs(arrs);
+            //     std::cout << "!!DEBUG: currArrs calc here in time up\n";
+            //     treeSym.buildTree(arrs.first, arrs.second);
+            //     treeSym.setPosition();
+            //     int test2 = treeSym.getArea();
+            //     std::cout << "!!DEBUG: calc currCost : " << test2 << "\n";
+            //     break;
+            // }
+            simulatedAnnealing_sym(idx, arrs, bestArrs, bestCost, idxPreMap_sym, idxInMap_sym, 1000, 1, 0.95, 5, 1, time_oneSA);
         }
         /* 3. set position of blocks inside one symgroup, symgroup is at (0, 0) */
         // after above is done we only place half upper part of the symGroup(=sym_nodes[idx]) at at origin (0, 0)
@@ -316,18 +336,23 @@ void FP::floorplanning_sym(int timeLimit, int time_oneSA)
 }
 void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs) // will pass bestArr
 {
+    for (auto &node : sym_nodes[idx]) // only half of it
+    {
+        node->updateBestWH(1); // FIX: save w. h
+    }
     /* set for the nodes */
-    // for (size_t i = 0; i < arrs.first.size(); ++i)
-    // {
-    //     arrs.first[i]->updateBestWH(1);
-    //     arrs.second[i]->updateBestWH(1);
-    // }
     treeSym.buildTree(arrs.first, arrs.second);
     treeSym.setPosition();
     auto [w, h] = treeSym.getWH();
+    int test = treeSym.getArea();
+    std::cout << "!!DEBUG----------- for the final place\n";
+    printcheck_PreInArrs(arrs);
+    std::cout << "!!DEBUG: calc area w h: " << test << " " << w << " " << h << " " << "\n";
+
     /* set blocks within one sym_node array, assume each sym_node is at (0, 0)*/
-    for (auto &node : sym_nodes[idx])
+    for (auto &node : sym_nodes[idx]) // only half of it
     {
+
         if (node->type == NodeType::SYMG_PAIR)
         {
             /* represet. node (upper node) all shift up by node->h */
@@ -554,7 +579,7 @@ void FP::floorplanning(int timeLimit, int time_oneSA)
     std::cout << "The init_Arrs: ";
     printcheck_PreInArrs(init_arrs);
     int initCost = getCost(init_arrs);
-    std::cout << "!!!DEBUG: " << initCost << "\n";
+    std::cout << "!!!DEBUG: initCost = " << initCost << "\n";
 
     /*2. run for the symGroups SA inside*/
     std::cout << "------- SA : nodes phase -------\n";
@@ -682,8 +707,8 @@ void FP::floorplanning_all(int seed, int symTime, int symTimeOneSA, int time, in
 {
     seed = 5487;
     srand(seed);
-    floorplanning_sym(symTime, symTimeOneSA);
-    floorplanning(time, timeOneSA);
+    floorplanning_sym(symTime, 0);
+    floorplanning(time, 0);
 }
 
 /* printcheck */
