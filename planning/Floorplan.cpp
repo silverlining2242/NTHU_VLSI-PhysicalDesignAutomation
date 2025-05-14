@@ -74,14 +74,17 @@ void FP::preAllocateNodes()
                 node->h_best = block->h;
                 sym_nodes.back().emplace_back(node);
             }
-            // sort the block within the sym_node
-            //** SYMG_SELF must be at the front (self is at left most node in the tree to be on horizontal sym line)
-            std::sort(sym_nodes.back().begin(), sym_nodes.back().end(), [](const Node *a, const Node *b)
-                      { if(a->type!=b->type)
-                            return a->type > b->type;
-                        return a->width > b->width; });
         }
         arr_self.emplace_back(cnt_self);
+        // sort the block within the sym_node
+        //** SYMG_SELF must be at the front (self is at left most node in the tree to be on horizontal sym line)
+        std::sort(sym_nodes.back().begin(), sym_nodes.back().end(), [](const Node *a, const Node *b)
+                  { if(a->type!=b->type)
+                            return a->type > b->type;
+                        return a->width > b->width; });
+        // // sort only SYM_SELF in height
+        std::sort(sym_nodes.back().begin(), sym_nodes.back().begin() + cnt_self, [](const Node *a, const Node *b)
+                  { return a->height > b->height; });
     }
     //
     printcheck_NodesAll();
@@ -314,6 +317,7 @@ void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node
     printcheck_PreInArrs(arrs);
     std::cout << "!!DEBUG: calc area w h: " << test << " " << w << " " << h << " " << "\n";
 
+    int max_sgH = sym_nodes[idx][0]->height;
     /* set blocks within one sym_node array, assume each sym_node is at (0, 0)*/
     for (auto &node : sym_nodes[idx]) // only half of it
     {
