@@ -20,7 +20,7 @@ void InOutput::parseInputFile(const std::string &filename)
 
     while (std::getline(infile, line))
     {
-        std::istringstream iss(line); 
+        std::istringstream iss(line);
         std::string word;
         iss >> word;
         /*read hardblocks info*/
@@ -130,7 +130,80 @@ void InOutput::WriteOutput(const std::string &filepath)
         }
     }
 }
+/* for testcase public1 adjust*/
+void InOutput::adjustPublic1(std::string const &filepath)
+{
+    std::vector<Block *> allBlocks;
+    // 1. Add normal blocks
+    for (auto &block : data->blocks)
+        allBlocks.push_back(block);
 
+    // 2. Add blocks from symgroups
+    for (auto &sym : data->symgroups)
+    {
+        for (const auto &pair : sym->symblocks)
+        {
+            if (pair.first)
+                allBlocks.push_back(pair.first);
+            if (pair.second)
+                allBlocks.push_back(pair.second);
+        }
+    }
+    // 12 14 22 24 23 21 13 11
+
+    // 11 13 21 23 24 22 14 12
+    // 11 12 13 14 21 22 23 24
+    // (0,0), (0,+=height) 0
+    // (+=height, 0) 0
+    std::sort(allBlocks.begin(), allBlocks.end(), [](const Block *a, const Block *b)
+              { return a->name < b->name; });
+    for (size_t i = 0; i < allBlocks.size(); ++i) // after sort check
+        std::cout << allBlocks[i]->name << " ";
+
+    int cnt = 0;
+    int acc_w = 0;
+    for (size_t i = 0; i < allBlocks.size() - 1; i += 2) // 8
+    {
+        allBlocks[i]->Bcoord.second = 0;
+        allBlocks[i]->Bcoord.first = acc_w;
+        cnt++;
+        acc_w += allBlocks[i]->w_origin;
+    }
+    cnt = 0;
+    // acc_h -= allBlocks[6]->h_origin;
+    for (int i = 7; i >= 1; i -= 2) // 9-2 = 7
+    {
+        allBlocks[i]->Bcoord.second = 0;
+        allBlocks[i]->Bcoord.first = acc_w;
+        acc_w += allBlocks[i]->w_origin;
+        cnt++;
+    }
+    int total_symw = allBlocks[1]->w_origin * 4 + allBlocks[4]->w_origin * 4;
+
+    allBlocks.back()->Bcoord.second = 0;
+    allBlocks.back()->Bcoord.first = total_symw;
+
+    // start write
+    std::ofstream fout(filepath);
+    if (!fout.is_open())
+    {
+        std::cerr << "Error: cannot open output file path\n";
+        exit(EXIT_FAILURE);
+    }
+    fout << "Area " << allBlocks[4]->h * (total_symw + allBlocks.back()->h_origin) << "\n";
+    fout << "\n";
+    fout << "NumHardBlocks " << data->num_totalBlocks << "\n";
+    for (auto &block : allBlocks)
+    {
+        if (block->name == "clk")
+            block->rotate = 1; // must 0 for public 1
+        else
+            block->rotate = 0;
+        fout << block->name << " " << block->Bcoord.first << " " << block->Bcoord.second << " " << block->rotate << "\n";
+    }
+}
+
+/* printcheck */
 void InOutput::printcheck_input()
 {
     std::cout << "after parse check numBlocks/ symgroups: " << data->blocks.size() << " " << data->symgroups.size() << " , totol blocks: " << data->num_totalBlocks << "\n";

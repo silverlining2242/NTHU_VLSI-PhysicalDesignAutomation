@@ -348,7 +348,7 @@ void FP::finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node
 
 /* All nodes */
 // complete binary tree for init
-std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> FP::getInitArrays() 
+std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> FP::getInitArrays()
 {
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> initArrs;
 
@@ -515,7 +515,7 @@ void FP::floorplanning(int timeLimit, int time_oneSA)
     /*1. set seed and get initial's */
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> initArrs = getInitArrays(); // can build the tree
     int initCost = getCost(initArrs);
-    currArrs = initArrs; //set init = curr
+    currArrs = initArrs; // set init = curr
     int bestCost = INT_MAX;
     // DEBUG
     std::cout << "\n\n!!!DEBUG: initCost = " << initCost << "\n";
@@ -575,7 +575,7 @@ void FP::finalPlace()
             // decide if node are rotated
             node->updateRotate_N();
             // within the sym_node, perform each block's coordinate vector rotate(counterwise 90%) + shift -> plus the symGroup (x,y)
-            if (node->rotate_N) 
+            if (node->rotate_N)
             {
                 for (auto &node_B : sym_nodes[node->idx]) // in sym_node only store one of the pair
                 {

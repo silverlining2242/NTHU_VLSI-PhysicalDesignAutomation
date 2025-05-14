@@ -23,4 +23,7 @@ public:
 
     /*printcheck*/
     void printcheck_input();
+
+    /* for testcase public1 adjust*/
+    void adjustPublic1(std::string const &filepath);
 };
