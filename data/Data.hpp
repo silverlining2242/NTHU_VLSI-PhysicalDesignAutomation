@@ -25,7 +25,16 @@ public:
     {
         for (auto b : blocks)
             delete b;
-        for (auto s : symgroups)
+        for (auto s : symgroups) 
+        {
+            for (auto &pair : s->symblocks) // also need to delete inside
+            {
+                if (pair.first)
+                    delete pair.first;
+                if (pair.second && pair.second != pair.first)
+                    delete pair.second;
+            }
             delete s;
+        }
     }
 };
