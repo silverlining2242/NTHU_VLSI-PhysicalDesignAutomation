@@ -1,6 +1,5 @@
 CXX := g++ #-fsanitize=address
-CXXFLAGS := -std=c++17 -O3 -Wall -Wextra -pipe  #-march=native(cpu optimize for specific cpu hw) -pipe #-MMD
-# -Waa -Wextra: warning when compiling
+CXXFLAGS := -std=c++17 -O3 -Wall -Wextra -pipe  #-march=native(cpu optimize for specific cpu hw) -pipe #-MMD # -Waa -Wextra: warning when compiling
 LIBS := -lm
 
 EXEC := ../bin/hw4
@@ -8,7 +7,7 @@ OBJ_DIR := ../obj
 SRC_DIRS := .\
 			db\
 			data\
-			planning\
+			placer\
 			BStarTree\
 
 

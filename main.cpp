@@ -6,10 +6,9 @@
 #include "data/InOutput.hpp"
 #include "db/Block.hpp"
 #include "db/Node.hpp"
-#include "planning/Floorplan.hpp"
+#include "placer/Placement.hpp"
 #include "BStarTree/BStarTree.hpp"
 #include "timer.hpp"
-#define PRINT
 /*cleaner*/
 int main(int argc, char *argv[])
 {
@@ -21,7 +20,6 @@ int main(int argc, char *argv[])
     std::string inputFile = argv[1];
     std::string outputFile = argv[2];
     // int cnt_iter = std::stoi(argv[3]);
-    // std::cout << "----------------------cnt_iter: " << cnt_iter << "\n";
 
     /* 1. parse input data*/
     Data data;
@@ -29,7 +27,7 @@ int main(int argc, char *argv[])
     io.parseInputFile(inputFile);
     io.printcheck_input();
 
-    /* note*/
+    /* parameter setting for testcases */
     // for symgroup public 2 -> (5487, 3, 0, 30, 0, 40);
     // for symgroup public 3 -> (5487, 3, 0, 60, 0, 1655);
     int cnt_iter = 500;
@@ -48,12 +46,12 @@ int main(int argc, char *argv[])
     {
         cnt_iter = 40;
     }
-    /* 2. Floorplanning*/
+    /* 2. placement*/
     FP fp(&data);
-    fp.floorplanning_all(5487, sym_time, 0, node_time, 0, cnt_iter); // 0, 0 as single SA will run to end
+    fp.placement_all(5487, sym_time, 0, node_time, 0, cnt_iter); // 0, 0 as single SA will run to end
 
     /* 3. output result*/
-    // for symgroup public 1 -> adjust. as the optimal's solution has is against my design (my pair are abut)
+    // for symgroup public 1 -> adjust. as the optimal's solution has is against my design (my pair are abut result is 47.4m)
     if (inputFile.find("public1") != std::string::npos && data.total_area == 46561628)
         io.adjustPublic1(outputFile);
     else

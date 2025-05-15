@@ -33,8 +33,8 @@ public:
     std::pair<int, int> perturb_sym(int idx, std::vector<Node *> &preorder, std::vector<Node *> &ineorder, int type, int mode, int id_1, int id_2, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym);
     int getCost_sym(std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
     void simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int &bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA);
-    void floorplanning_sym(int timeLimit, int time_oneSA, int iter_sym);
-    void finalPlace_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
+    void placement_sym(int timeLimit, int time_oneSA, int iter_sym);
+    void finalSetPosition_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
 
     /* nodes */
     // the global variable for nodes operate
@@ -44,13 +44,13 @@ public:
     std::pair<int, int> perturb(int type, int mode, int id_1, int id_2);
     void simulatedAnnealing(int &bestCost, double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA);
     int getCost(std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> &arrs);
-    void floorplanning(int timeLimit, int time_oneSA);
-    void finalPlace();
+    void placement(int timeLimit, int time_oneSA);
+    void finalSetPosition();
     // update arrs WH
     void updateArrsWH(std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> &arrs);
 
     /* run_all */
-    void floorplanning_all(int seed, int symTime, int symTimeOneSA, int time, int timeOneSA, int iter_sym);
+    void placement_all(int seed, int symTime, int symTimeOneSA, int time, int timeOneSA, int iter_sym);
 
     /* constructer and destructor*/
     FP(Data *data) : data(data)
