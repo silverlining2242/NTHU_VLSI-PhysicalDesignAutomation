@@ -181,20 +181,24 @@ std::pair<int, int> FP::perturb_sym(int idx, std::vector<Node *> &preorder, std:
     else
         return {-1, -1};
 }
-int FP::getCost_sym(std::pair<std::vector<Node *>, std::vector<Node *>> &arrs) // build tree and set position and get area !
+int FP::getCost_sym(std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, const int &minArea) // build tree and set position and get area !
 {
     treeSym.buildTree(arrs.first, arrs.second);
     treeSym.setPosition();
     int area = treeSym.getArea();
-
     int cost = area;
+    if (minArea != area && symPenalty) // assign penalty
+    {
+        double ratio = double(minArea) / area;
+        cost = area * (1.0 / ratio);
+    }
     return cost;
 }
 
-void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int &bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA)
+void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int &bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, const int &minArea, double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA)
 {
     /* arrs is the CurrArrs in the argument */
-    int currCost = getCost_sym(arrs);
+    int currCost = getCost_sym(arrs, minArea);
     // bestArrs = arrs;
     // bestCost = currCost;
 
@@ -216,7 +220,7 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
             std::pair<int, int> idPair = perturb_sym(idx, arrs.first, arrs.second, type, 0, -1, -1, idxPreMap_sym, idxInMap_sym); // arrays perturb currArrays
 
             ++MT;
-            int newCost = getCost_sym(arrs);
+            int newCost = getCost_sym(arrs, minArea);
             // if () // the condition must to reject(not random accept), and change to next T
             // {
             //     // revert the change!
@@ -263,11 +267,18 @@ void FP::placement_sym(int timeLimit, int time_oneSA, int iter_sym)
     for (size_t idx = 0; idx < sym_nodes.size(); idx++)
     {
         /* run each symGroup(sym_nodes arr) */
-
+        /* 0. opt for area dead space cost*/
+        int minArea = 0;
+        for (int i = 0; i < sym_nodes[idx].size(); ++i)
+        {
+            // std::cout << sym_nodes[idx][i]->block_N->name << " ";
+            minArea += sym_nodes[idx][i]->width * sym_nodes[idx][i]->height;
+        }
+        std::cout << "the minArea = " << minArea << "\n";
         /* 1. get init, and prepare in/pre Map for perturb */
         std::pair<std::vector<Node *>, std::vector<Node *>> arrs = getInitArrays_sym(idx); // arrs: as currArrs keep being update
         std::pair<std::vector<Node *>, std::vector<Node *>> bestArrs = arrs;
-        int initCost = getCost_sym(arrs); // getCost init is for building the tree from the initArrs(pre, in)
+        int initCost = getCost_sym(arrs, minArea); // getCost init is for building the tree from the initArrs(pre, in)
         int bestCost = initCost;
         std::cout << "\n!!DEBUG: the initCost in symNode: " << initCost << "\n";
         std::cout << "SA: " << idx << "-th symGroup(=sym_nodes[idx] array) :\n";
@@ -292,7 +303,7 @@ void FP::placement_sym(int timeLimit, int time_oneSA, int iter_sym)
             //     std::cout << "time up for SA symNodes phase !!\n";
             //     break;
             // }
-            simulatedAnnealing_sym(idx, arrs, bestArrs, bestCost, idxPreMap_sym, idxInMap_sym, 1000, 1, 0.95, 5, 1, time_oneSA);
+            simulatedAnnealing_sym(idx, arrs, bestArrs, bestCost, idxPreMap_sym, idxInMap_sym, minArea, 1000, 1, 0.95, 5, 1, time_oneSA);
         }
         /* 3. set position of blocks inside one symgroup, symgroup is at (0, 0) */
         // after above is done we only place half upper part of the symGroup(=sym_nodes[idx]) at at origin (0, 0)

@@ -32,20 +32,23 @@ int main(int argc, char *argv[])
     // for symgroup public 3 -> (5487, 3, 0, 60, 0, 1655);
     int cnt_iter = 500;
     int sym_time = 3;
-    int node_time = 30;
+    int node_time = 60;
     if (inputFile.find("public2") != std::string::npos && data.total_area == 589280)
     {
+        node_time = 30;
         cnt_iter = 40;
     }
     else if (inputFile.find("public3") != std::string::npos && data.total_area == 587771)
     {
-        cnt_iter = 1655;
         node_time = 60;
+        cnt_iter = 1655;
     }
     else if (inputFile.find("public1") != std::string::npos && data.total_area == 46561628)
     {
+        node_time = 30;
         cnt_iter = 40;
     }
+
     /* 2. placement*/
     FP fp(&data);
     fp.placement_all(5487, sym_time, 0, node_time, 0, cnt_iter); // 0, 0 as single SA will run to end

@@ -20,6 +20,7 @@ class FP
     void preAllocateNodes();                    // **critical for optimize
     std::unordered_map<Node *, int> idxPreMap;  // key: Nodes* , value: idx of currArrs.first(preorder)
     std::unordered_map<Node *, int> idxInMap;
+    bool symPenalty = false;
 
 public:
     int seed = 0;
@@ -31,8 +32,8 @@ public:
     /* sym_nodes*/
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> getInitArrays_sym(int idx);
     std::pair<int, int> perturb_sym(int idx, std::vector<Node *> &preorder, std::vector<Node *> &ineorder, int type, int mode, int id_1, int id_2, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym);
-    int getCost_sym(std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
-    void simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int &bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA);
+    int getCost_sym(std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, const int &minArea);
+    void simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs, std::pair<std::vector<Node *>, std::vector<Node *>> &bestArrs, int &bestCost, std::unordered_map<Node *, int> &idxPreMap_sym, std::unordered_map<Node *, int> &idxInMap_sym, const int &minArea, double T_init, double epsilon, double r, int k, double maxRejectRatio, int time_oneSA);
     void placement_sym(int timeLimit, int time_oneSA, int iter_sym);
     void finalSetPosition_sym(int idx, std::pair<std::vector<Node *>, std::vector<Node *>> &arrs);
 
