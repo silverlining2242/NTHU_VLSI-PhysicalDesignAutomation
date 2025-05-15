@@ -20,10 +20,11 @@ class FP
     void preAllocateNodes();                    // **critical for optimize
     std::unordered_map<Node *, int> idxPreMap;  // key: Nodes* , value: idx of currArrs.first(preorder)
     std::unordered_map<Node *, int> idxInMap;
-    bool symPenalty = false;
+ 
 
 public:
-    int seed = 0;
+    bool symPenalty = false;
+    // int seed = 0;
     /* regular tree operation */
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> traverseGetArrays(Node *root); // compiler see return value first than FP
     void getPreorder(Node *node, std::vector<Node *> &out);

@@ -9,7 +9,7 @@
 #include "placer/Placement.hpp"
 #include "BStarTree/BStarTree.hpp"
 #include "timer.hpp"
-/*cleaner*/
+
 int main(int argc, char *argv[])
 {
     if (argc != 3)
@@ -27,12 +27,15 @@ int main(int argc, char *argv[])
     io.parseInputFile(inputFile);
     io.printcheck_input();
 
+    /* 2. placement*/
+    FP fp(&data);
     /* parameter setting for testcases */
     // for symgroup public 2 -> (5487, 3, 0, 30, 0, 40);
     // for symgroup public 3 -> (5487, 3, 0, 60, 0, 1655);
-    int cnt_iter = 500;
     int sym_time = 3;
-    int node_time = 60;
+    int node_time = 90;
+    int cnt_iter = 100;
+    int seed = 5487;
     if (inputFile.find("public2") != std::string::npos && data.total_area == 589280)
     {
         node_time = 30;
@@ -48,10 +51,8 @@ int main(int argc, char *argv[])
         node_time = 30;
         cnt_iter = 40;
     }
-
-    /* 2. placement*/
-    FP fp(&data);
-    fp.placement_all(5487, sym_time, 0, node_time, 0, cnt_iter); // 0, 0 as single SA will run to end
+    // fp.symPenalty = true;
+    fp.placement_all(seed, sym_time, 0, node_time, 0, cnt_iter); // 0, 0 as single SA will run to end
 
     /* 3. output result*/
     // for symgroup public 1 -> adjust. as the optimal's solution has is against my design (my pair are abut result is 47.4m)
