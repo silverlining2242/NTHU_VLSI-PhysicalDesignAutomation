@@ -10,6 +10,7 @@ class Legalizer
     int getSubRowIdx(const Row *row, const Cell *cell) const;
     void divideRow();
     /* abacus */
+    void calcAlignX(SubRow *subRow, Cell *cell); // TODO: pass by ref?
     void addToCluster(Cluster *cl, Cell *cell);
 
     std::pair<int, double> placeRowTrial(const Row *row, Cell *cell, bool addPenalty);

@@ -123,23 +123,30 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
         return {-1, std::numeric_limits<double>::max()};
 
     const SubRow::ptr &subRow = row->subRows[subRowIdx];
-    double cellX = cell->coord.x;
-    if (cell->coord.x < subRow->minX)
-        cellX = subRow->minX;
-    else if (cell->coord.x > subRow->maxX - cell->w)
-        cellX = subRow->maxX - cell->w;
+
+    // double cellX = cell->coord.x;
+    // if (cell->coord.x < subRow->minX)
+    //     cellX = subRow->minX;
+    // else if (cell->coord.x > subRow->maxX - cell->w)
+    //     cellX = subRow->maxX - cell->w;
+    calcAlignX(subRow.get(), cell);
 
     Cluster::ptr cl = subRow->last;
-    if (!cl || cl->x + cl->w <= cellX)
+    if (!cl || cl->x + cl->w <= cell->alignX)
     {
-        cell->coord_opt.x = cellX;
+        cell->coord_opt.x = cell->alignX;
         cell->coord_opt.y = row->coord.y;
+
+        // not add to cluster! just update the cell opt 
     }
     else
     {
+        // create a tempC
+        Cluster::ptr tempC = Cluster::ptr(new Cluster());
+
         // add cell (trial)
         int cl_Wgt = cl->wgt + cell->wgt;
-        double cl_Q = cl->q + cell->wgt * (cellX - cl->w);
+        double cl_Q = cl->q + cell->wgt * (cell->alignX - cl->w);
         int cl_W = cl->w + cell->w;
 
         std::stack<Cluster::ptr> clusterStack;
@@ -197,9 +204,14 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
     }
     return {subRowIdx, cell->calcDisp()};
 }
-// void Legalizer::alignToRow(SubRow *subRow, Cell *cell)
-// {
-// }
+void Legalizer::calcAlignX(SubRow *subRow, Cell *cell)
+{
+    cell->alignX = cell->coord.x; // **reset the cell->aligan(prev may use)
+    if (cell->coord.x < subRow->minX)
+        cell->alignX = subRow->minX;
+    else if (cell->coord.x > subRow->maxX - cell->w)
+        cell->alignX = subRow->maxX - cell->w;
+}
 void Legalizer::addToCluster(Cluster *cl, Cell *cell)
 {
     cl->member.emplace_back(cell);
@@ -211,12 +223,8 @@ void Legalizer::placeRowFinal(SubRow *subRow, Cell *cell)
 {
     subRow->leftWidth -= cell->w;
 
-    // double cellX = cell->coord.x;
-    cell->alignX = cell->coord.x; // reset
-    if (cell->coord.x < subRow->minX)
-        cell->alignX = subRow->minX;
-    else if (cell->coord.x > subRow->maxX - cell->w)
-        cell->alignX = subRow->maxX - cell->w;
+    calcAlignX(subRow, cell); // update AlignX
+
     Cluster::ptr cl = subRow->last;
     if (!cl || cl->x + cl->w <= cell->alignX)
     {
@@ -224,7 +232,7 @@ void Legalizer::placeRowFinal(SubRow *subRow, Cell *cell)
         cl = subRow->last;
 
         // add cell
-        addToCluster(cl.get(), cell);
+        addToCluster(cl.get(), cell); //TODO: rename update cluster?
     }
     else
     {
