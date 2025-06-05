@@ -7,24 +7,6 @@
 #include <vector>
 #include <cassert>
 
-int Legalizer::getRowIdx(const Cell *cell) const
-{
-    int rowIdx = -1;
-    double minDisp = std::numeric_limits<double>::max();
-    for (size_t i = 0; i < data->rows.size(); ++i)
-    {
-        double disp = std::abs(cell->coord.y - data->rows[i]->coord.y);
-        if (minDisp > disp)
-        {
-            minDisp = disp;
-            rowIdx = i;
-        }
-        else
-            break;
-    }
-    return rowIdx;
-}
-
 int Legalizer::getSubRowIdx(const Row *row, const Cell *cell) const
 {
     const std::vector<SubRow::ptr> &subRows = row->subRows;
@@ -114,6 +96,19 @@ void Legalizer::divideRow()
             }
         }
     }
+    // CHECK: below if redundant ?
+    // after divide is done -> sort the row
+    std::sort(data->rows.begin(), data->rows.end(), [](const Row::ptr &a, const Row::ptr &b)
+              { return a->coord.y < b->coord.y; });
+    // sort each subrow
+    for (auto &row : data->rows)
+    {
+        if (!row->subRows.empty())
+        {
+            std::sort(row->subRows.begin(), row->subRows.end(), [](const SubRow::ptr &a, const SubRow::ptr &b)
+                      { return a->minX < b->minX; });
+        }
+    }
 }
 void Legalizer::calcAlignX(SubRow *subRow, Cell *cell)
 {
@@ -139,6 +134,7 @@ void Legalizer::placeCluster(const SubRow *subRow, Cluster *cl)
     if (cl->x > subRow->maxX - cl->w)
         cl->x = subRow->maxX - cl->w;
 }
+
 std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool addPenalty)
 {
     int subRowIdx = getSubRowIdx(row, cell);
@@ -173,6 +169,7 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
 
             placeCluster(subRow.get(), tempC.get());
 
+            // after placeCl with opt, check if overlap with prev Cluster
             const Cluster::ptr prevCl = cl->pre;
             if (prevCl && prevCl->x + prevCl->w > tempC->x)
             {
@@ -270,7 +267,7 @@ void Legalizer::abacus()
 
     for (const Cell::ptr &cell : data->cells)
     {
-        int baseRowIdx = getRowIdx(cell.get());
+        int baseRowIdx = static_cast<int>(std::round((cell->coord.y - data->rows[0]->coord.y) / data->rows[0]->h));
         int bestRowIdx = -1, bestSubRowIdx = -1;
         for (int addPenalty = 1; addPenalty >= 0; --addPenalty)
         {

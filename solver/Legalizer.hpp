@@ -6,7 +6,6 @@ class Legalizer
 {
     Data *data;
     /* deal with fixed blockage */
-    int getRowIdx(const Cell *cell) const;
     int getSubRowIdx(const Row *row, const Cell *cell) const;
     void divideRow();
     /* opt func for abacus  */
