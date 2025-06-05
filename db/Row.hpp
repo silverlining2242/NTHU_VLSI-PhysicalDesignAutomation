@@ -20,6 +20,13 @@ public:
 
     Cluster() : x(0), wgt(0), q(0), w(0), pre(nullptr) {}
     Cluster(double x, Cluster::ptr pre) : x(x), wgt(0), q(0), w(0), pre(pre) {}
+
+    void updateCluster(int wgt_, double q_, int w_)
+    {
+        wgt = wgt_;
+        q = q_;
+        w = w_;
+    }
 };
 
 class SubRow
