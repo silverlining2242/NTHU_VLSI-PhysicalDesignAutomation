@@ -119,15 +119,20 @@ void Legalizer::placeCluster(const SubRow *subRow, Cluster *cl)
 
 std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool addPenalty)
 {
+    // **greedy: each cell at rows with y, only try with closest subRow
     int subRowIdx = getSubRowIdx(row, cell);
     if (subRowIdx == -1)
         return {-1, std::numeric_limits<double>::max()};
 
     const SubRow::ptr &subRow = row->subRows[subRowIdx];
 
-    calcAlignX(subRow.get(), cell);
+    calcAlignX(subRow.get(), cell); // cell make it into subRow
+    // TODO, we can just update the cell->coord_opt! 
+    // cell->x (is original)
+    Cluster::ptr tempC = Cluster::ptr(new Cluster());
 
     Cluster::ptr cl = subRow->last;
+    // 1: Trial: place cell with align place in row if not overlap with last C
     if (!cl || cl->x + cl->w <= cell->alignX)
     {
         cell->coord_opt.x = cell->alignX;
@@ -137,8 +142,7 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
     }
     else
     {
-        // add cell to a tempC (just evaluate, not actually add to a existing cl)
-        Cluster::ptr tempC = Cluster::ptr(new Cluster());
+        // add cell to a tempC (just evaluate, not actually add to a existing cl) **must in here not outside 
         tempC->updateCluster(cl->wgt, cl->q, cl->w); // assign cl's value to temp
         addToCluster(tempC.get(), cell);             // add to tempC is okay (as tempC only care about x, w, q, wgt)
 
@@ -146,11 +150,11 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
         // collapse cl
         while (true)
         {
+            //
             clusterStack.push(cl);
-
             placeCluster(subRow.get(), tempC.get());
 
-            // after placeCl with opt, check if overlap with prev Cluster
+            // Combine with prev Cluster: after placeCl with opt, check if overlap with prev Cluster
             const Cluster::ptr prevCl = cl->pre;
             if (prevCl && prevCl->x + prevCl->w > tempC->x)
             {
@@ -167,13 +171,14 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
                 break;
             }
         }
+        // after cl and all prev cl is placed cell coord is last cluster's last place (tempC is included cell)
         cell->coord_opt.x = tempC->x + tempC->w - cell->w;
         cell->coord_opt.y = row->coord.y;
 
         if (addPenalty)
         {
             // check if violates the max disp constraint after adding a cell to the cl
-            int x = row->getSiteX(tempC->x);
+            int x = row->getSiteX(tempC->x); // align cluster to rowSite
             while (!clusterStack.empty())
             {
                 for (Cell *cell : clusterStack.top()->member)
@@ -203,6 +208,7 @@ void Legalizer::placeRowFinal(SubRow *subRow, Cell *cell)
     calcAlignX(subRow, cell); // update AlignX
 
     Cluster::ptr cl = subRow->last;
+    // 1: Create new Cluster: if cell not overlap w last Cluster
     if (!cl || cl->x + cl->w <= cell->alignX)
     {
         subRow->last = Cluster::ptr(new Cluster(cell->alignX, cl));
@@ -210,6 +216,7 @@ void Legalizer::placeRowFinal(SubRow *subRow, Cell *cell)
 
         // add cell
         addToCluster(cl.get(), cell);
+        // we don't align the cell! we append to the cluster and make sure the cluster align , in the end it will align cell
     }
     else
     {
@@ -239,6 +246,8 @@ void Legalizer::placeRowFinal(SubRow *subRow, Cell *cell)
         }
         subRow->last = cl;
     }
+    // test (add this is okay to align with Trial)
+    // cell->coord_opt.x = cl->x + cl->w - cell->w;
 }
 
 void Legalizer::abacus()
@@ -292,7 +301,7 @@ void Legalizer::abacus()
     }
 }
 
-void Legalizer::setFinalPosition()
+void Legalizer::setFinalPosition() // TODO: check if we can set in th placeRowFinal
 {
     for (auto &row : data->rows)
     {
