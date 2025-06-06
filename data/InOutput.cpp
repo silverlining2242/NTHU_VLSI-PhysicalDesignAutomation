@@ -60,6 +60,11 @@ void InOutput::parseInputFile(const std::string &filename)
             rowMap[nameR] = row;
         }
     }
+    // sort the row by y
+    std::sort(data->rows.begin(), data->rows.end(), [](const Row::ptr &a, const Row::ptr &b)
+              { return a->coord.y < b->coord.y; });
+    data->maxIdxOffset = static_cast<int>(ceil(data->maxDis / data->rows[0]->h));
+    data->rowHeight = data->rows[0]->h;
 
     /*delete the map to free memory space*/
     freeInputMapHash();

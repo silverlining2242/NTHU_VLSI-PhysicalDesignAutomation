@@ -17,6 +17,9 @@ public:
     std::vector<Cell::ptr> cells;
     std::vector<Blockage::ptr> blockages;
     std::vector<Row::ptr> rows;
+    // pre calc:
+    int maxIdxOffset = 0;
+    int rowHeight = 0;
     // result for output
     double totalDis = 0;
     double final_maxDis = 0;

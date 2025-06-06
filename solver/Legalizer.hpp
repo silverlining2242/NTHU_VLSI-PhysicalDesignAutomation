@@ -10,7 +10,7 @@ class Legalizer
     void divideRow();
     /* opt func for abacus  */
     void calcAlignX(SubRow *subRow, Cell *cell); // TODO: pass by ref?
-    void addToCluster(Cluster *cl, Cell *cell, bool isFinal);
+    void addToCluster(Cluster *cl, Cell *cell);
     void placeCluster(const SubRow *subRow, Cluster *cl);
     /* abacus  */
     std::pair<int, double> placeRowTrial(const Row *row, Cell *cell, bool addPenalty);
@@ -23,4 +23,5 @@ class Legalizer
 public:
     Legalizer(Data *data) : data(data) {}
     void run_Legalizer();
+    void printcheck_masDisp();
 };

@@ -98,8 +98,8 @@ void Legalizer::divideRow()
     }
     // CHECK: below if redundant ?
     // after divide is done -> sort the row
-    std::sort(data->rows.begin(), data->rows.end(), [](const Row::ptr &a, const Row::ptr &b)
-              { return a->coord.y < b->coord.y; });
+    // std::sort(data->rows.begin(), data->rows.end(), [](const Row::ptr &a, const Row::ptr &b)
+    //           { return a->coord.y < b->coord.y; });
     // sort each subrow
     for (auto &row : data->rows)
     {
@@ -118,10 +118,11 @@ void Legalizer::calcAlignX(SubRow *subRow, Cell *cell)
     else if (cell->coord.x > subRow->maxX - cell->w)
         cell->alignX = subRow->maxX - cell->w;
 }
-void Legalizer::addToCluster(Cluster *cl, Cell *cell, bool isFinal)
+void Legalizer::addToCluster(Cluster *cl, Cell *cell)
 {
-    if (isFinal)
-        cl->member.emplace_back(cell);
+    // for PlaceRow Final it will append to valid cluster, if Trial it append to tempC which not affect anything
+    cl->member.emplace_back(cell);
+
     cl->wgt += cell->wgt;
     cl->q += cell->wgt * (cell->alignX - cl->w);
     cl->w += cell->w;
@@ -158,10 +159,9 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
         // add cell to a tempC (just evaluate, not actually add to a existing cl)
         Cluster::ptr tempC = Cluster::ptr(new Cluster());
         tempC->updateCluster(cl->wgt, cl->q, cl->w); // assign cl's value to temp
-        addToCluster(tempC.get(), cell, false);
+        addToCluster(tempC.get(), cell);             // add to tempC is okay (as tempC only care about x, w, q, wgt)
 
         std::stack<Cluster::ptr> clusterStack;
-        // double cl_x =0;
         // collapse cl
         while (true)
         {
@@ -228,12 +228,12 @@ void Legalizer::placeRowFinal(SubRow *subRow, Cell *cell)
         cl = subRow->last;
 
         // add cell
-        addToCluster(cl.get(), cell, true); // TODO: rename update cluster?
+        addToCluster(cl.get(), cell);
     }
     else
     {
         // add cell
-        addToCluster(cl.get(), cell, true);
+        addToCluster(cl.get(), cell);
 
         // collapse cl
         while (true)
@@ -267,11 +267,14 @@ void Legalizer::abacus()
 
     for (const Cell::ptr &cell : data->cells)
     {
-        int baseRowIdx = static_cast<int>(std::round((cell->coord.y - data->rows[0]->coord.y) / data->rows[0]->h));
-        int bestRowIdx = -1, bestSubRowIdx = -1;
+        int baseRowIdx = static_cast<int>(std::round((cell->coord.y - data->rows[0]->coord.y) / data->rowHeight)); // row must be sort
+        int lowerBound = baseRowIdx - data->maxIdxOffset;
+
+        std::pair<int, int> bestIds = {-1, -1};
+        double bestCost = std::numeric_limits<double>::max(); // FIX
+
         for (int addPenalty = 1; addPenalty >= 0; --addPenalty)
         {
-            double bestCost = std::numeric_limits<double>::max();
             for (int rowIdx = baseRowIdx; rowIdx >= 0; --rowIdx)
             {
                 if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost)
@@ -281,8 +284,7 @@ void Legalizer::abacus()
                 if (cost < bestCost)
                 {
                     bestCost = cost;
-                    bestRowIdx = rowIdx;
-                    bestSubRowIdx = subRowIdx;
+                    bestIds = {rowIdx, subRowIdx};
                 }
             }
 
@@ -295,24 +297,23 @@ void Legalizer::abacus()
                 if (cost < bestCost)
                 {
                     bestCost = cost;
-                    bestRowIdx = rowIdx;
-                    bestSubRowIdx = subRowIdx;
+                    bestIds = {rowIdx, subRowIdx};
                 }
             }
 
-            if (bestSubRowIdx != -1)
+            if (bestIds.second != -1) // not finding anything
                 break;
         }
 
-        placeRowFinal(data->rows[bestRowIdx]->subRows[bestSubRowIdx].get(), cell.get());
+        placeRowFinal(data->rows[bestIds.first]->subRows[bestIds.second].get(), cell.get());
     }
 }
 
 void Legalizer::setFinalPosition()
 {
-    for (const Row::ptr &row : data->rows)
+    for (auto &row : data->rows)
     {
-        for (const SubRow::ptr &subRow : row->subRows)
+        for (auto &subRow : row->subRows)
         {
             Cluster::ptr cl = subRow->last;
             while (cl)
@@ -342,6 +343,8 @@ void Legalizer::calcFinalDisps()
     }
     data->totalDis = totalDisp;
     data->final_maxDis = maxDisp;
+
+    std::cout << "RESULT - total disp: " << static_cast<int>(ceil(data->totalDis)) << " max disp: " << static_cast<int>(ceil(data->final_maxDis)) << "\n";
 }
 
 void Legalizer::run_Legalizer()
@@ -350,4 +353,16 @@ void Legalizer::run_Legalizer()
     abacus();
     setFinalPosition();
     calcFinalDisps();
+
+    printcheck_masDisp();
+}
+
+void Legalizer::printcheck_masDisp()
+{
+    for (auto &cell : data->cells)
+    {
+        double disp = cell->calcDisp();
+        if (disp - data->maxDis > 0)
+            std::cout << "violate cell, x_coord " << cell->name << "\n";
+    }
 }
