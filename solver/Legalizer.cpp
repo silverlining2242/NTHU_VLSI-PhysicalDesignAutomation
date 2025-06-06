@@ -10,37 +10,22 @@
 int Legalizer::getSubRowIdx(const Row *row, const Cell *cell) const
 {
     const std::vector<SubRow::ptr> &subRows = row->subRows;
-    std::vector<size_t> legalsubRowIdx;
+    // .first: bestSubIdx  .second: minDisp
+    std::pair<int, double> best = {-1, std::numeric_limits<double>::max()};
     for (size_t i = 0; i < subRows.size(); ++i)
-        if (cell->w <= subRows[i]->leftWidth)
-            legalsubRowIdx.emplace_back(i);
-
-    auto getMinDisp = [&](size_t idx) -> double
     {
+        if(!subRows[i]->hasLeftSpace(cell->w))
+            continue;
+        // adjust disp if cell is outsite the subrow
         double disp = 0;
-        if (cell->coord.x < subRows[idx]->minX)
-            disp = subRows[idx]->minX - cell->coord.x;
-        else if (cell->coord.x + cell->w > subRows[idx]->maxX)
-            disp = cell->coord.x + cell->w - subRows[idx]->maxX;
-        return disp;
-    };
-
-    int subRowIdx = -1;
-    double minDisp = std::numeric_limits<double>::max();
-    for (size_t idx : legalsubRowIdx)
-    {
-        double disp = getMinDisp(idx);
-        if (minDisp > disp)
-        {
-            minDisp = disp;
-            subRowIdx = idx;
-        }
-        else
-        {
-            break;
-        }
+        if (cell->coord.x < subRows[i]->minX)
+            disp = subRows[i]->minX - cell->coord.x;
+        else if (cell->coord.x + cell->w > subRows[i]->maxX)
+            disp = cell->coord.x + cell->w - subRows[i]->maxX;
+        if (disp < best.second)
+            best = {static_cast<int>(i), disp};
     }
-    return subRowIdx;
+    return best.first;
 }
 
 void Legalizer::divideRow()
@@ -96,10 +81,6 @@ void Legalizer::divideRow()
             }
         }
     }
-    // CHECK: below if redundant ?
-    // after divide is done -> sort the row
-    // std::sort(data->rows.begin(), data->rows.end(), [](const Row::ptr &a, const Row::ptr &b)
-    //           { return a->coord.y < b->coord.y; });
     // sort each subrow
     for (auto &row : data->rows)
     {
@@ -279,7 +260,7 @@ void Legalizer::abacus()
         {
             for (int rowIdx = baseRowIdx; rowIdx >= lowerBound; --rowIdx)
             {
-                // if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost) // early check 
+                // if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost) // early check
                 //     break;
 
                 auto [subRowIdx, cost] = placeRowTrial(data->rows[rowIdx].get(), cell.get(), addPenalty);

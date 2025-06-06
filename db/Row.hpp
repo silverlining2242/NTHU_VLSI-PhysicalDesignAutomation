@@ -48,6 +48,10 @@ public:
         minX = minX_;
         maxX = maxX_;
     }
+    bool hasLeftSpace(double cell_w)
+    {
+        return cell_w <= leftWidth;
+    }
 };
 class Row
 {
