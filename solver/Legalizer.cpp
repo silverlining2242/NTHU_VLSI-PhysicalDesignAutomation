@@ -268,17 +268,19 @@ void Legalizer::abacus()
     for (const Cell::ptr &cell : data->cells)
     {
         int baseRowIdx = static_cast<int>(std::round((cell->coord.y - data->rows[0]->coord.y) / data->rowHeight)); // row must be sort
-        int lowerBound = baseRowIdx - data->maxIdxOffset;
+        int lowerBound = std::max(0, baseRowIdx - data->maxIdxOffset);
+        int upperBound = std::min(static_cast<int>(data->rows.size()) - 1, baseRowIdx + data->maxIdxOffset);
 
+        // record base
         std::pair<int, int> bestIds = {-1, -1};
         double bestCost = std::numeric_limits<double>::max(); // FIX
 
         for (int addPenalty = 1; addPenalty >= 0; --addPenalty)
         {
-            for (int rowIdx = baseRowIdx; rowIdx >= 0; --rowIdx)
+            for (int rowIdx = baseRowIdx; rowIdx >= lowerBound; --rowIdx)
             {
-                if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost)
-                    break;
+                // if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost) // early check 
+                //     break;
 
                 auto [subRowIdx, cost] = placeRowTrial(data->rows[rowIdx].get(), cell.get(), addPenalty);
                 if (cost < bestCost)
@@ -288,10 +290,10 @@ void Legalizer::abacus()
                 }
             }
 
-            for (int rowIdx = baseRowIdx + 1; rowIdx < static_cast<int>(data->rows.size()); ++rowIdx)
+            for (int rowIdx = baseRowIdx + 1; rowIdx < upperBound; ++rowIdx)
             {
-                if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost)
-                    break;
+                // if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost)
+                //     break;
 
                 auto [subRowIdx, cost] = placeRowTrial(data->rows[rowIdx].get(), cell.get(), addPenalty);
                 if (cost < bestCost)
