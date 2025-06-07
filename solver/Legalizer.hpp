@@ -9,20 +9,20 @@ class Legalizer
     /* deal with fixed blockage */
     void divideRow();
     /* opt func for abacus  */
-    void calcFitX(Row *subRow, Cell *cell); 
+    void calcFitX(Row *subRow, Cell *cell);
     void addCellToCluster(Cluster *cl, Cell *cell);
     void placeCluster(const Row *subRow, Cluster *cl);
     void mergeToPrevCl(Cluster *prevCl, Cluster *cl, bool isFinal);
     int getSubRowIdx(const Row *row, const Cell *cell) const;
     /* abacus  */
-    std::pair<int, double> placeRowTrial(const Row *row, Cell *cell, bool addPenalty);
+    double placeRowTrial(Row *subRow, Cell *cell, bool addPenalty);
     void placeRowFinal(Row *subRow, Cell *cell);
     bool abacus(bool tryLessRow);
     void setFinalPosition(); // set all cells in the cluster of each row
     /* put result to data */
     void calcFinalDisps();
     long double startTime = 0;
-    int timeLimit = 50; //in Second
+    int timeLimit = 50; // in Second
 public:
     Legalizer(Data *data) : data(data) {}
     bool run_Legalizer(bool tryLessRow);

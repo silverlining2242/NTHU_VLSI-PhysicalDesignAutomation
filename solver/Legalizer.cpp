@@ -61,7 +61,7 @@ void Legalizer::divideRow()
                     // 2-2-1. row_x_max < blk_x_max -> trim front
                     if (alignMaxX < (*it)->maxX)
                     {
-                        it = subRows.emplace(it, new Row((*it)->minX, alignMinX));
+                        it = subRows.emplace(it, new Row((*it)->minX, alignMinX, row->siteW, row->coord.y));
                         ++it;
                         (*it)->updateRow(alignMaxX, (*it)->maxX);
                         ++it;
@@ -96,6 +96,15 @@ void Legalizer::divideRow()
                       { return a->minX < b->minX; });
         }
     }
+    // create 2D row
+    // rowGrid.resize(data->rows.size());
+    // for (size_t i = 0; i < data->rows.size(); ++i)
+    // {
+    //     for (auto &subRow : data->rows[i]->subRows)
+    //     {
+    //         rowGrid[i].emplace_back(subRow.get()); // or push_back
+    //     }
+    // }
 }
 void Legalizer::calcFitX(Row *subRow, Cell *cell)
 {
@@ -145,24 +154,24 @@ void Legalizer::mergeToPrevCl(Cluster *prevCl, Cluster *cl, bool isFinal)
     // [placeTrial]: but in tempC we don't actually update all prevC, but here in trial, tempC seems like place at left most cluster that will have the ultimate calculated result
 }
 
-std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool addPenalty)
+double Legalizer::placeRowTrial(Row *subRow, Cell *cell, bool addPenalty)
 {
     // **greedy: each cell at rows with y, only try with closest subRow
-    int subRowIdx = getSubRowIdx(row, cell);
-    if (subRowIdx == -1)
-        return {-1, DBL_MAX};
-    const Row::ptr &subRow = row->subRows[subRowIdx];
+    // int subRowIdx = getSubRowIdx(row, cell);
+    // if (subRowIdx == -1)
+    //     return {-1, DBL_MAX};
+    // const Row::ptr &subRow = row->subRows[subRowIdx];
     Cluster::ptr tempC = Cluster::ptr(new Cluster());
     // tempC will represetn cl value, only care about x, w, q, wgt
 
-    calcFitX(subRow.get(), cell); // cell make it into subRow
+    calcFitX(subRow, cell); // cell make it into subRow
     Cluster::ptr cl = subRow->last;
     // [Trial stage]: never actually add cell to cl, but use tempC as simulated cl
     if (!cl || cl->x + cl->w <= cell->fitX)
     {
         // [Trial] 1. Not overlap : place at fitX (not align yet)
         cell->coord_opt.x = cell->fitX;
-        cell->coord_opt.y = row->coord.y;
+        cell->coord_opt.y = subRow->coord.y;
     }
     else
     {
@@ -174,7 +183,7 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
         while (true)
         {
             clusterStack.push(cl);
-            placeCluster(subRow.get(), tempC.get());
+            placeCluster(subRow, tempC.get());
             const Cluster::ptr prevCl = cl->pre;
             if (prevCl && prevCl->x + prevCl->w > tempC->x)
             {
@@ -186,12 +195,12 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
         }
         // have cell opt_x based on tempC (final merged cluster)
         cell->coord_opt.x = tempC->x + tempC->w - cell->w;
-        cell->coord_opt.y = row->coord.y;
+        cell->coord_opt.y = subRow->coord.y;
 
         if (addPenalty)
         {
             // check if violates the max disp constraint after adding a cell to the cl
-            int alignX = row->getSiteX(tempC->x); // align cluster to rowSite
+            int alignX = subRow->getSiteX(tempC->x); // align cluster to rowSite //**FIX??
             while (!clusterStack.empty())
             {
                 for (auto &cell : clusterStack.top()->member)
@@ -201,7 +210,7 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
                     if (cell->calcDisp() > data->maxDis)
                     {
                         cell->coord_opt.x = copyX;
-                        return {-1, DBL_MAX};
+                        return DBL_MAX;
                     }
                     // if avalid, update cell x with fitX
                     cell->coord_opt.x = copyX;
@@ -211,7 +220,8 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
             }
         }
     }
-    return {subRowIdx, cell->calcDisp()};
+    // return {subRowIdx, cell->calcDisp()};
+    return cell->calcDisp();
 }
 
 void Legalizer::placeRowFinal(Row *subRow, Cell *cell)
@@ -293,11 +303,19 @@ bool Legalizer::abacus(bool tryLessRow)
                         if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost)
                             break;
                     }
-                    auto [subRowIdx, cost] = placeRowTrial(data->rows[rowIdx].get(), cell.get(), addPenalty);
+                    //
+                    int subId = getSubRowIdx(data->rows[rowIdx].get(), cell.get());
+                    if (subId == -1)
+                    {
+                        rowIdx += step;
+                        continue;
+                    }
+                    // must pass the valid subID
+                    double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get(), addPenalty);
                     if (cost < bestCost)
                     {
                         bestCost = cost;
-                        bestIds = {rowIdx, subRowIdx};
+                        bestIds = {rowIdx, subId};
                     }
                     rowIdx += step;
                 }

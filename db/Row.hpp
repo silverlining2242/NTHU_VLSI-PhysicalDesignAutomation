@@ -47,11 +47,19 @@ public:
         coord = {x_, y_};
         rowW = siteW_ * numSite_;
         leftWidth = rowW;
-        subRows.emplace_back(new Row(x_, x_ + siteW_ * numSite_)); // subRow's first item is itself-> to be cut
+        minX = x_;
+        maxX = x_ + siteW_ * numSite_;
+        subRows.emplace_back(new Row(x_, x_ + siteW_ * numSite_, siteW_, y_)); // subRow's first item is itself-> to be cut
     }
-    Row(int minX, int maxX) : minX(minX), maxX(maxX) // for subRow
+    Row(int minX, int maxX, int siteW_, int y_)  // for subRow
     {
+        this->minX = minX;
+        this->maxX = maxX;
+        this->siteW = siteW_;
         leftWidth = maxX - minX;
+        rowW = maxX - minX;
+        coord.x = minX;
+        coord.y = y_;
     }
     // align X to row Site
     int getSiteX(double arb_x, double (*func)(double) = std::round) const
