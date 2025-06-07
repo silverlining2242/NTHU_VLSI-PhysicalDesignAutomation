@@ -28,31 +28,6 @@ public:
         w = w_;
     }
 };
-
-class SubRow
-{
-public:
-    using ptr = std::shared_ptr<SubRow>;
-
-    int minX, maxX, leftWidth;
-
-    Cluster::ptr last;
-
-    SubRow();
-    SubRow(int minX, int maxX) : minX(minX), maxX(maxX), last(nullptr)
-    {
-        leftWidth = maxX - minX;
-    }
-    void updateSubrow(int minX_, int maxX_)
-    {
-        minX = minX_;
-        maxX = maxX_;
-    }
-    bool hasLeftSpace(double cell_w)
-    {
-        return cell_w <= leftWidth;
-    }
-};
 class Row
 {
 public:
@@ -62,27 +37,36 @@ public:
     Coord<int> coord;
     Cluster::ptr last;
     int leftWidth;
+    int minX, maxX;
+    std::vector<Row::ptr> subRows;
 
-    std::vector<SubRow::ptr> subRows;
-
+    Row() : siteW(0), numSite(0), h(0), rowW(0), coord(0, 0), last(nullptr), leftWidth(0), minX(0), maxX(0) {}
+    // intial:
     Row(const std::string &name, int siteW_, int numSite_, int rowH_, int x_, int y_) : name(name), siteW(siteW_), numSite(numSite_), h(rowH_), last(nullptr)
     {
         coord = {x_, y_};
         rowW = siteW_ * numSite_;
         leftWidth = rowW;
-        subRows.emplace_back(new SubRow(x_, x_ + siteW_ * numSite_)); // subRow's first item is itself-> to be cut
+        subRows.emplace_back(new Row(x_, x_ + siteW_ * numSite_)); // subRow's first item is itself-> to be cut
     }
-
-    void updateRow(int numSite_, int x_)
+    Row(int minX, int maxX) : minX(minX), maxX(maxX) // for subRow
     {
-        this->numSite = numSite_;
-        this->rowW = numSite_ * siteW;
-        this->coord.x = x_;
+        leftWidth = maxX - minX;
     }
+    //
     int getSiteX(double nonalignX, double (*func)(double) = std::round) const
     {
         double shiftX = nonalignX - coord.x;
         return coord.x + func(shiftX / siteW) * siteW;
+    }
+    void updateRow(int minX_, int maxX_)
+    {
+        minX = minX_;
+        maxX = maxX_;
+    }
+    bool hasLeftSpace(double cell_w)
+    {
+        return cell_w <= leftWidth;
     }
     // ~Row(){} // use shared_ptr so no destructor needed
 };

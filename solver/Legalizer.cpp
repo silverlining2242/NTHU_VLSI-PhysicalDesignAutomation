@@ -6,12 +6,14 @@
 #include <stack>
 #include <vector>
 #include <cassert>
+#include <climits>
+#include <cfloat>
 
 int Legalizer::getSubRowIdx(const Row *row, const Cell *cell) const
 {
-    const std::vector<SubRow::ptr> &subRows = row->subRows;
+    const std::vector<Row::ptr> &subRows = row->subRows;
     // .first: bestSubIdx  .second: minDisp
-    std::pair<int, double> best = {-1, std::numeric_limits<double>::max()};
+    std::pair<int, double> best = {-1, DBL_MAX};
     for (size_t i = 0; i < subRows.size(); ++i)
     {
         if (!subRows[i]->hasLeftSpace(cell->w))
@@ -43,7 +45,7 @@ void Legalizer::divideRow()
 
             int alignMinX = row->getSiteX(blk->coord.x, std::floor);
             int alignMaxX = row->getSiteX((blk->coord.x + blk->w), std::ceil);
-            std::vector<SubRow::ptr> &subRows = row->subRows;
+            std::vector<Row::ptr> &subRows = row->subRows;
             // 2. check horizontal overlap
             for (auto it = subRows.begin(); it != subRows.end();)
             {
@@ -59,14 +61,14 @@ void Legalizer::divideRow()
                     // 2-2-1. row_x_max < blk_x_max -> trim front
                     if (alignMaxX < (*it)->maxX)
                     {
-                        it = subRows.emplace(it, new SubRow((*it)->minX, alignMinX));
+                        it = subRows.emplace(it, new Row((*it)->minX, alignMinX));
                         ++it;
-                        (*it)->updateSubrow(alignMaxX, (*it)->maxX);
+                        (*it)->updateRow(alignMaxX, (*it)->maxX);
                         ++it;
                     }
                     else // 2-1-2. row_x_max > blk_x_max -> divide one to two
                     {
-                        (*it)->updateSubrow((*it)->minX, alignMinX);
+                        (*it)->updateRow((*it)->minX, alignMinX);
                         ++it;
                     }
                 }
@@ -74,7 +76,7 @@ void Legalizer::divideRow()
                 {
                     if (alignMaxX < (*it)->maxX)
                     {
-                        (*it)->updateSubrow(alignMaxX, (*it)->maxX);
+                        (*it)->updateRow(alignMaxX, (*it)->maxX);
                         ++it;
                     }
                     else
@@ -90,12 +92,12 @@ void Legalizer::divideRow()
     {
         if (!row->subRows.empty())
         {
-            std::sort(row->subRows.begin(), row->subRows.end(), [](const SubRow::ptr &a, const SubRow::ptr &b)
+            std::sort(row->subRows.begin(), row->subRows.end(), [](const Row::ptr &a, const Row::ptr &b)
                       { return a->minX < b->minX; });
         }
     }
 }
-void Legalizer::calcFitX(SubRow *subRow, Cell *cell)
+void Legalizer::calcFitX(Row *subRow, Cell *cell)
 {
     // if cell outside subRow-> adjust to fit in the subrow (not align to site yet, just fit in)
     cell->fitX = cell->coord.x; // **reset the cell->aligan(prev may use)
@@ -113,7 +115,7 @@ void Legalizer::addCellToCluster(Cluster *cl, Cell *cell)
     cl->q += cell->wgt * (cell->fitX - cl->w);
     cl->w += cell->w;
 }
-void Legalizer::placeCluster(const SubRow *subRow, Cluster *cl)
+void Legalizer::placeCluster(const Row *subRow, Cluster *cl)
 {
     cl->x = cl->q / cl->wgt;
     if (cl->x < subRow->minX)
@@ -148,14 +150,14 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
     // **greedy: each cell at rows with y, only try with closest subRow
     int subRowIdx = getSubRowIdx(row, cell);
     if (subRowIdx == -1)
-        return {-1, std::numeric_limits<double>::max()};
-    const SubRow::ptr &subRow = row->subRows[subRowIdx];
+        return {-1, DBL_MAX};
+    const Row::ptr &subRow = row->subRows[subRowIdx];
     Cluster::ptr tempC = Cluster::ptr(new Cluster());
     // tempC will represetn cl value, only care about x, w, q, wgt
 
     calcFitX(subRow.get(), cell); // cell make it into subRow
     Cluster::ptr cl = subRow->last;
-    // [Trial stage]: never actually add cell to cl, but use tempC as simulated cl 
+    // [Trial stage]: never actually add cell to cl, but use tempC as simulated cl
     if (!cl || cl->x + cl->w <= cell->fitX)
     {
         // [Trial] 1. Not overlap : place at fitX (not align yet)
@@ -168,7 +170,7 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
         tempC->updateCluster(cl->wgt, cl->q, cl->w);
         std::stack<Cluster::ptr> clusterStack; // use for penalty
         // tempC simulate cl, so update as cl's value
-        addCellToCluster(tempC.get(), cell);         
+        addCellToCluster(tempC.get(), cell);
         while (true)
         {
             clusterStack.push(cl);
@@ -189,21 +191,21 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
         if (addPenalty)
         {
             // check if violates the max disp constraint after adding a cell to the cl
-            int fitX = row->getSiteX(tempC->x); // align cluster to rowSite
+            int alignX = row->getSiteX(tempC->x); // align cluster to rowSite
             while (!clusterStack.empty())
             {
                 for (auto &cell : clusterStack.top()->member)
                 {
                     double copyX = cell->coord_opt.x;
-                    cell->coord_opt.x = fitX;
+                    cell->coord_opt.x = alignX;
                     if (cell->calcDisp() > data->maxDis)
                     {
                         cell->coord_opt.x = copyX;
-                        return {-1, std::numeric_limits<double>::max()};
+                        return {-1, DBL_MAX};
                     }
                     // if avalid, update cell x with fitX
                     cell->coord_opt.x = copyX;
-                    fitX += cell->w;
+                    alignX += cell->w;
                 }
                 clusterStack.pop();
             }
@@ -212,7 +214,7 @@ std::pair<int, double> Legalizer::placeRowTrial(const Row *row, Cell *cell, bool
     return {subRowIdx, cell->calcDisp()};
 }
 
-void Legalizer::placeRowFinal(SubRow *subRow, Cell *cell)
+void Legalizer::placeRowFinal(Row *subRow, Cell *cell)
 {
     // **actually place the row ,update row
     subRow->leftWidth -= cell->w;
@@ -263,7 +265,7 @@ void Legalizer::abacus()
 
         // record base
         std::pair<int, int> bestIds = {-1, -1};
-        double bestCost = std::numeric_limits<double>::max(); // FIX
+        double bestCost = DBL_MAX; // FIX
 
         for (int addPenalty = 1; addPenalty >= 0; --addPenalty)
         {

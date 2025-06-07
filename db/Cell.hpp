@@ -10,6 +10,7 @@ template <typename T>
 struct Coord
 {
     T x, y;
+    Coord(T x = 0, T y = 0) : x(x), y(y) {} // default as 0
 };
 class Cell
 {
