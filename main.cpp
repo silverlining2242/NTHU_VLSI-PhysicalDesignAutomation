@@ -18,18 +18,27 @@ int main(int argc, char *argv[])
     std::string inputFile = argv[1];
     std::string outputFile = argv[2];
 
-    /* 1. parse input data*/
+    /* 1. parse input data -> two set of data*/
     Data data;
     InOutput io(&data);
     io.parseInputFile(inputFile);
-    io.printcheck_input();
 
-    /* 2. placement*/
-    Legalizer legal(&data);
-    legal.run_Legalizer();
+    Data data_opt;
+    InOutput io_opt(&data_opt);
+    io_opt.parseInputFile(inputFile);
+
+    /* 2. Run legalizer  */
+    Legalizer legalizer_safe(&data);
+    (void)legalizer_safe.run_Legalizer(true);
+    // run for opt result
+    Legalizer legalizer_opt(&data_opt);
+    bool isFinish_opt = legalizer_opt.run_Legalizer(false);
 
     /* 3. output result*/
-    io.WriteOutput(outputFile);
+    if (isFinish_opt)
+        io_opt.WriteOutput(outputFile);
+    else
+        io.WriteOutput(outputFile);
 
     return 0;
 }

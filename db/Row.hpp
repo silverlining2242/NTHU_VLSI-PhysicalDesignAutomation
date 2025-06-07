@@ -53,11 +53,10 @@ public:
     {
         leftWidth = maxX - minX;
     }
-    //
-    int getSiteX(double nonalignX, double (*func)(double) = std::round) const
+    // align X to row Site
+    int getSiteX(double arb_x, double (*func)(double) = std::round) const
     {
-        double shiftX = nonalignX - coord.x;
-        return coord.x + func(shiftX / siteW) * siteW;
+        return coord.x + func((arb_x - coord.x) / siteW) * siteW;
     }
     void updateRow(int minX_, int maxX_)
     {

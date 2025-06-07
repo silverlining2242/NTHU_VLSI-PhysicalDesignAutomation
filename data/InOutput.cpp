@@ -66,6 +66,7 @@ void InOutput::parseInputFile(const std::string &filename)
     data->maxIdxOffset = static_cast<int>(ceil(data->maxDis / data->rows[0]->h));
     data->rowHeight = data->rows[0]->h;
 
+    printcheck_input();
     /*delete the map to free memory space*/
     freeInputMapHash();
 }

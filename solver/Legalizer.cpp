@@ -252,13 +252,23 @@ void Legalizer::placeRowFinal(Row *subRow, Cell *cell)
     // cell->coord_opt.x = cl->x + cl->w - cell->w;
 }
 
-void Legalizer::abacus()
+bool Legalizer::abacus(bool tryLessRow)
 {
     std::sort(data->cells.begin(), data->cells.end(), [](const Cell::ptr &a, const Cell::ptr &b)
               { return a->coord.x < b->coord.x; });
 
     for (const Cell::ptr &cell : data->cells)
     {
+        if (!tryLessRow)
+        {
+            long double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC;
+            if (timeUse > timeLimit)
+            {
+                std::cout << "TLE for legalizer_opt run, use the result of legalizer_safe result\n";
+                return false;
+            }
+        }
+        //
         int baseRowIdx = static_cast<int>(std::round((cell->coord.y - data->rows[0]->coord.y) / data->rowHeight)); // row must be sort
         int lowerBound = std::max(0, baseRowIdx - data->maxIdxOffset);
         int upperBound = std::min(static_cast<int>(data->rows.size()) - 1, baseRowIdx + data->maxIdxOffset);
@@ -277,8 +287,12 @@ void Legalizer::abacus()
 
                 while ((step == -1 && rowIdx >= bound) || (step == 1 && rowIdx < bound))
                 {
-                    // if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost)
-                    //     break;
+                    // Early break when rowId larger than best (we run false to inspect more rows, unless testcase is big, we activate that)
+                    if (tryLessRow)
+                    {
+                        if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost)
+                            break;
+                    }
                     auto [subRowIdx, cost] = placeRowTrial(data->rows[rowIdx].get(), cell.get(), addPenalty);
                     if (cost < bestCost)
                     {
@@ -295,10 +309,13 @@ void Legalizer::abacus()
 
         placeRowFinal(data->rows[bestIds.first]->subRows[bestIds.second].get(), cell.get());
     }
+
+    return true;
 }
 
-void Legalizer::setFinalPosition() // TODO: check if we can set in th placeRowFinal
+void Legalizer::setFinalPosition()
 {
+    // in PlaceRowFinal we set at opt x (maynot align to site)
     for (auto &row : data->rows)
     {
         for (auto &subRow : row->subRows)
@@ -335,14 +352,20 @@ void Legalizer::calcFinalDisps()
     std::cout << "RESULT - total disp: " << static_cast<int>(ceil(data->totalDis)) << " max disp: " << static_cast<int>(ceil(data->final_maxDis)) << "\n";
 }
 
-void Legalizer::run_Legalizer()
+bool Legalizer::run_Legalizer(bool tryLessRow)
 {
+    startTime = clock();
     divideRow();
-    abacus();
+    bool isFinish = abacus(tryLessRow);
+    if (!isFinish)
+        return false;
+
     setFinalPosition();
     calcFinalDisps();
 
     printcheck_masDisp();
+
+    return true;
 }
 
 void Legalizer::printcheck_masDisp()
