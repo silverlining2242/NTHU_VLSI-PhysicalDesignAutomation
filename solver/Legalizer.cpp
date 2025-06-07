@@ -96,15 +96,7 @@ void Legalizer::divideRow()
                       { return a->minX < b->minX; });
         }
     }
-    // create 2D row
-    // rowGrid.resize(data->rows.size());
-    // for (size_t i = 0; i < data->rows.size(); ++i)
-    // {
-    //     for (auto &subRow : data->rows[i]->subRows)
-    //     {
-    //         rowGrid[i].emplace_back(subRow.get()); // or push_back
-    //     }
-    // }
+    // Optimize: append 2D row* -> easier to access and calc Euc disp
 }
 void Legalizer::calcFitX(Row *subRow, Cell *cell)
 {
@@ -212,7 +204,6 @@ double Legalizer::placeRowTrial(Row *subRow, Cell *cell)
             clusterStack.pop();
         }
     }
-    // return {subRowIdx, cell->calcDisp()};
     return cell->calcDisp();
 }
 
@@ -250,8 +241,6 @@ void Legalizer::placeRowFinal(Row *subRow, Cell *cell)
         }
         subRow->last = cl;
     }
-    // test (add this is okay to align with Trial)
-    // cell->coord_opt.x = cl->x + cl->w - cell->w;
 }
 
 bool Legalizer::abacus(bool tryLessRow)
@@ -300,6 +289,7 @@ bool Legalizer::abacus(bool tryLessRow)
                     rowIdx += step;
                     continue;
                 }
+                // Coord<double> coord_backup = cell->coord_opt;
                 // must have the valid subID
                 double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get());
                 if (cost < bestCost)
@@ -308,15 +298,20 @@ bool Legalizer::abacus(bool tryLessRow)
                     bestIds = {rowIdx, subId};
                 }
                 // **if run all subrow
+                // cell->coord_opt = coord_backup;
                 // for (int id = 0; id < static_cast<int>(data->rows[rowIdx]->subRows.size()); ++id)
                 // {
-                //     double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get(), addPenalty);
+                //     if (!data->rows[rowIdx]->subRows[id]->hasLeftSpace(cell->w))
+                //         continue;
+                //     double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get());
                 //     if (cost < bestCost)
                 //     {
                 //         bestCost = cost;
-                //         bestIds = {rowIdx, subId};
+                //         bestIds = {rowIdx, id};
                 //     }
+                //     // cell->coord_opt = coord_backup; //segFault? but if not don't refresh, we change the x so iteration not affect anything
                 // }
+
                 // iterate update
                 rowIdx += step;
             }
