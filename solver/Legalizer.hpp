@@ -10,7 +10,7 @@ class Legalizer
     void divideRow();
     /* opt func for abacus  */
     void calcFitX(SubRow *subRow, Cell *cell); // TODO: pass by ref?
-    void addToCluster(Cluster *cl, Cell *cell);
+    void addCellToCluster(Cluster *cl, Cell *cell);
     void placeCluster(const SubRow *subRow, Cluster *cl);
     void mergeToPrevCl(Cluster *prevCl, Cluster *cl, bool isFinal);
 
