@@ -43,43 +43,43 @@ void Legalizer::divideRow()
             if (row->coord.y + row->h <= blk->coord.y || (blk->coord.y + blk->h) <= row->coord.y)
                 continue;
 
-            int alignMinX = row->getSiteX(blk->coord.x, std::floor);
-            int alignMaxX = row->getSiteX((blk->coord.x + blk->w), std::ceil);
+            int alignBlk_onL = row->getSiteX(blk->coord.x, std::floor);
+            int alignBlk_onR = row->getSiteX((blk->coord.x + blk->w), std::ceil);
             std::vector<Row::ptr> &subRows = row->subRows;
             // 2. check horizontal overlap
             for (auto it = subRows.begin(); it != subRows.end();)
             {
                 // 2-1. horizontal not overlap
-                if ((*it)->maxX <= alignMinX || alignMaxX <= (*it)->minX)
+                if ((*it)->maxX <= alignBlk_onL || alignBlk_onR <= (*it)->minX)
                 {
                     ++it;
                     continue;
                 }
-                // 2-2. row_x < blk_x
-                if ((*it)->minX < alignMinX)
+                // 2-2-1. row on left of blk
+                if ((*it)->minX < alignBlk_onL)
                 {
-                    // 2-2-1. row_x_max < blk_x_max -> trim front
-                    if (alignMaxX < (*it)->maxX)
+                    // 2-2-1-a. row_x_max > blk_x_max -> divide to two rows
+                    if ((*it)->maxX > alignBlk_onR)
                     {
-                        it = subRows.emplace(it, new Row((*it)->minX, alignMinX, row->siteW, row->coord.y));
+                        it = subRows.emplace(it, new Row((*it)->minX, alignBlk_onL, row->siteW, row->coord.y));
                         ++it;
-                        (*it)->updateRow(alignMaxX, (*it)->maxX);
+                        (*it)->updateRow(alignBlk_onR, (*it)->maxX);
                         ++it;
                     }
-                    else // 2-1-2. row_x_max > blk_x_max -> divide one to two
+                    else // 2-1-1-b. trim end
                     {
-                        (*it)->updateRow((*it)->minX, alignMinX);
+                        (*it)->updateRow((*it)->minX, alignBlk_onL);
                         ++it;
                     }
                 }
-                else // 2-3. row_x between blk_x_min and blk_x_max -> trim end
+                else // 2-2-2. row on right of blk
                 {
-                    if (alignMaxX < (*it)->maxX)
+                    if ((*it)->maxX > alignBlk_onR) // 2-2-2-a. trim front
                     {
-                        (*it)->updateRow(alignMaxX, (*it)->maxX);
+                        (*it)->updateRow(alignBlk_onR, (*it)->maxX);
                         ++it;
                     }
-                    else
+                    else // 2-2-2-b. fully overlap, delete
                     {
                         it = subRows.erase(it);
                     }
@@ -156,11 +156,6 @@ void Legalizer::mergeToPrevCl(Cluster *prevCl, Cluster *cl, bool isFinal)
 
 double Legalizer::placeRowTrial(Row *subRow, Cell *cell, bool addPenalty)
 {
-    // **greedy: each cell at rows with y, only try with closest subRow
-    // int subRowIdx = getSubRowIdx(row, cell);
-    // if (subRowIdx == -1)
-    //     return {-1, DBL_MAX};
-    // const Row::ptr &subRow = row->subRows[subRowIdx];
     Cluster::ptr tempC = Cluster::ptr(new Cluster());
     // tempC will represetn cl value, only care about x, w, q, wgt
 
@@ -303,20 +298,31 @@ bool Legalizer::abacus(bool tryLessRow)
                         if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost)
                             break;
                     }
-                    //
+                    // **Greedy:  each cell at rows with y, only try with closest subRow
                     int subId = getSubRowIdx(data->rows[rowIdx].get(), cell.get());
                     if (subId == -1)
                     {
                         rowIdx += step;
                         continue;
                     }
-                    // must pass the valid subID
+                    // must have the valid subID 
                     double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get(), addPenalty);
                     if (cost < bestCost)
                     {
                         bestCost = cost;
                         bestIds = {rowIdx, subId};
                     }
+                    // **if run all subrow
+                    // for (int id = 0; id < static_cast<int>(data->rows[rowIdx]->subRows.size()); ++id)
+                    // {
+                    //     double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get(), addPenalty);
+                    //     if (cost < bestCost)
+                    //     {
+                    //         bestCost = cost;
+                    //         bestIds = {rowIdx, subId};
+                    //     }
+                    // }
+                    // iterate update 
                     rowIdx += step;
                 }
             }
