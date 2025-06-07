@@ -15,7 +15,7 @@ class Legalizer
     void mergeToPrevCl(Cluster *prevCl, Cluster *cl, bool isFinal);
     int getSubRowIdx(const Row *row, const Cell *cell) const;
     /* abacus  */
-    double placeRowTrial(Row *subRow, Cell *cell, bool addPenalty);
+    double placeRowTrial(Row *subRow, Cell *cell);
     void placeRowFinal(Row *subRow, Cell *cell);
     bool abacus(bool tryLessRow);
     void setFinalPosition(); // set all cells in the cluster of each row

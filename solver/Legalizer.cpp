@@ -154,7 +154,7 @@ void Legalizer::mergeToPrevCl(Cluster *prevCl, Cluster *cl, bool isFinal)
     // [placeTrial]: but in tempC we don't actually update all prevC, but here in trial, tempC seems like place at left most cluster that will have the ultimate calculated result
 }
 
-double Legalizer::placeRowTrial(Row *subRow, Cell *cell, bool addPenalty)
+double Legalizer::placeRowTrial(Row *subRow, Cell *cell)
 {
     Cluster::ptr tempC = Cluster::ptr(new Cluster());
     // tempC will represetn cl value, only care about x, w, q, wgt
@@ -192,27 +192,24 @@ double Legalizer::placeRowTrial(Row *subRow, Cell *cell, bool addPenalty)
         cell->coord_opt.x = tempC->x + tempC->w - cell->w;
         cell->coord_opt.y = subRow->coord.y;
 
-        if (addPenalty)
+        // [Cost Penalty Apply]: check if violates the max disp constraint after adding a cell to the cl
+        int alignX = subRow->getSiteX(tempC->x); // align cluster to rowSite //**FIX??
+        while (!clusterStack.empty())
         {
-            // check if violates the max disp constraint after adding a cell to the cl
-            int alignX = subRow->getSiteX(tempC->x); // align cluster to rowSite //**FIX??
-            while (!clusterStack.empty())
+            for (auto &cell : clusterStack.top()->member)
             {
-                for (auto &cell : clusterStack.top()->member)
+                double copyX = cell->coord_opt.x;
+                cell->coord_opt.x = alignX;
+                if (cell->calcDisp() > data->maxDis)
                 {
-                    double copyX = cell->coord_opt.x;
-                    cell->coord_opt.x = alignX;
-                    if (cell->calcDisp() > data->maxDis)
-                    {
-                        cell->coord_opt.x = copyX;
-                        return DBL_MAX;
-                    }
-                    // if avalid, update cell x with fitX
                     cell->coord_opt.x = copyX;
-                    alignX += cell->w;
+                    return DBL_MAX;
                 }
-                clusterStack.pop();
+                // if avalid, update cell x with alignX
+                cell->coord_opt.x = copyX;
+                alignX += cell->w;
             }
+            clusterStack.pop();
         }
     }
     // return {subRowIdx, cell->calcDisp()};
@@ -282,55 +279,48 @@ bool Legalizer::abacus(bool tryLessRow)
         std::pair<int, int> bestIds = {-1, -1};
         double bestCost = DBL_MAX; // FIX
 
-        for (int addPenalty = 1; addPenalty >= 0; --addPenalty)
+        for (int phase = 0; phase < 2; ++phase) // phase 0: go down to lowerBound, phase1: go up to upperBound
         {
-            for (int phase = 0; phase < 2; ++phase) // phase 0: go down to lowerBound, phase1: go up to upperBound
+            int rowIdx = (phase == 0) ? baseRowIdx : baseRowIdx + 1;
+            int step = (phase == 0) ? -1 : 1;
+            int bound = (phase == 0) ? lowerBound : upperBound;
+
+            while ((step == -1 && rowIdx >= bound) || (step == 1 && rowIdx < bound))
             {
-                int rowIdx = (phase == 0) ? baseRowIdx : baseRowIdx + 1;
-                int step = (phase == 0) ? -1 : 1;
-                int bound = (phase == 0) ? lowerBound : upperBound;
-
-                while ((step == -1 && rowIdx >= bound) || (step == 1 && rowIdx < bound))
+                // Early break when rowId larger than best (we run false to inspect more rows, unless testcase is big, we activate that)
+                if (tryLessRow)
                 {
-                    // Early break when rowId larger than best (we run false to inspect more rows, unless testcase is big, we activate that)
-                    if (tryLessRow)
-                    {
-                        if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost)
-                            break;
-                    }
-                    // **Greedy:  each cell at rows with y, only try with closest subRow
-                    int subId = getSubRowIdx(data->rows[rowIdx].get(), cell.get());
-                    if (subId == -1)
-                    {
-                        rowIdx += step;
-                        continue;
-                    }
-                    // must have the valid subID 
-                    double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get(), addPenalty);
-                    if (cost < bestCost)
-                    {
-                        bestCost = cost;
-                        bestIds = {rowIdx, subId};
-                    }
-                    // **if run all subrow
-                    // for (int id = 0; id < static_cast<int>(data->rows[rowIdx]->subRows.size()); ++id)
-                    // {
-                    //     double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get(), addPenalty);
-                    //     if (cost < bestCost)
-                    //     {
-                    //         bestCost = cost;
-                    //         bestIds = {rowIdx, subId};
-                    //     }
-                    // }
-                    // iterate update 
-                    rowIdx += step;
+                    if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost)
+                        break;
                 }
+                // **Greedy:  each cell at rows with y, only try with closest subRow
+                int subId = getSubRowIdx(data->rows[rowIdx].get(), cell.get());
+                if (subId == -1)
+                {
+                    rowIdx += step;
+                    continue;
+                }
+                // must have the valid subID
+                double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get());
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
+                    bestIds = {rowIdx, subId};
+                }
+                // **if run all subrow
+                // for (int id = 0; id < static_cast<int>(data->rows[rowIdx]->subRows.size()); ++id)
+                // {
+                //     double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get(), addPenalty);
+                //     if (cost < bestCost)
+                //     {
+                //         bestCost = cost;
+                //         bestIds = {rowIdx, subId};
+                //     }
+                // }
+                // iterate update
+                rowIdx += step;
             }
-
-            if (bestIds.second != -1) // not finding anything
-                break;
         }
-
         placeRowFinal(data->rows[bestIds.first]->subRows[bestIds.second].get(), cell.get());
     }
 
