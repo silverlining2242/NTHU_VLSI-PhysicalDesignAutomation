@@ -51,7 +51,7 @@ public:
         maxX = x_ + siteW_ * numSite_;
         subRows.emplace_back(new Row(x_, x_ + siteW_ * numSite_, siteW_, y_)); // subRow's first item is itself-> to be cut
     }
-    Row(int minX, int maxX, int siteW_, int y_)  // for subRow
+    Row(int minX, int maxX, int siteW_, int y_) // for subRow
     {
         this->minX = minX;
         this->maxX = maxX;
@@ -73,7 +73,10 @@ public:
     }
     bool hasLeftSpace(double cell_w)
     {
-        return cell_w <= leftWidth;
+        int adjustedWidth = (cell_w >= siteW) ? static_cast<int>(std::ceil(cell_w / siteW)) * static_cast<int>(siteW) : static_cast<int>(siteW);
+
+        return adjustedWidth <= leftWidth;
+        // return cell_w <= leftWidth;
     }
     // ~Row(){} // use shared_ptr so no destructor needed
 };
