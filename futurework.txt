@@ -1,0 +1,92 @@
+
+# (1) use Eucilean distance to for each subRow selection -> 
+int Legalizer::getSubRowIdx(const Row *row, const Cell *cell) const
+{
+    const std::vector<Row::ptr> &subRows = row->subRows;
+    // .first: bestSubIdx  .second: minDisp
+    std::pair<int, double> best = {-1, DBL_MAX};
+    for (size_t i = 0; i < subRows.size(); ++i)
+    {
+        if (!subRows[i]->hasLeftSpace(cell->w))
+            continue;
+        // adjust disp if cell is outsite the subrow
+        double disp = 0;
+        // if (cell->coord.x < subRows[i]->minX)
+        //     disp = subRows[i]->minX - cell->coord.x;
+        // else if (cell->coord.x + cell->w > subRows[i]->maxX)
+        //     disp = cell->coord.x + cell->w - subRows[i]->maxX;
+        // if (disp < best.second)
+        //     best = {static_cast<int>(i), disp};
+
+        double yoffset = static_cast<double>(row->coord.y) - cell->coord.y;
+        double xoffset = static_cast<double>((double(row->maxX) - row->minX) / 2) - cell->coord.x;
+        disp = yoffset * yoffset + xoffset * xoffset;
+        if (disp < best.second)
+            best = {static_cast<int>(i), disp};
+    }
+    return best.first;
+}
+
+# as in (1) to adjust the abacus, to run to see all subRows (need to aware if reset coord_opt.x)
+                // **if run all subrow
+                cell->coord_opt = coord_backup;
+                for (int id = 0; id < static_cast<int>(data->rows[rowIdx]->subRows.size()); ++id)
+                {
+                    if (!data->rows[rowIdx]->subRows[id]->hasLeftSpace(cell->w))
+                        continue;
+                    double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get());
+                    if (cost < bestCost)
+                    {
+                        bestCost = cost;
+                        bestIds = {rowIdx, id};
+                    }
+                    // cell->coord_opt = coord_backup; //segFault? but if not don't refresh, we change the x so iteration not affect anything
+                }
+
+# in divideRow -> append to rowGrid -> has segFault while accessing it
+        rowGrid.resize(data->rows.size());
+        for (size_t i = 0; i < data->rows.size(); ++i)
+        {
+            rowGrid[i].emplace_back(data->rows[i]); // unique y
+            if (data->rows[i]->coord.y + data->rows[i]->h <= blk->coord.y || (blk->coord.y + blk->h) <= data->rows[i]->coord.y)
+                continue;
+
+            int onLeftOfBlk = data->rows[i]->getSiteX(blk->coord.x, std::floor);
+            int onRightofBlk = data->rows[i]->getSiteX((blk->coord.x + blk->w), std::ceil);
+            // std::vector<Row::ptr> &subRows = row->subRows;
+
+            // 2. check horizontal overlap
+            for (size_t j = 0; j < rowGrid[i].size(); ++j)
+            {
+                // 2-1. horizontal not overlap
+                if (rowGrid[i][j]->maxX <= onLeftOfBlk || onRightofBlk <= rowGrid[i][j]->minX)
+                {
+                    continue;
+                }
+                // 2-2. row_x < blk_x
+                if (rowGrid[i][j]->minX < onLeftOfBlk)
+                {
+                    // 2-2-1. row_x_max < blk_x_max -> trim front
+                    if (onRightofBlk < rowGrid[i][j]->maxX)
+                    {
+                        rowGrid[i].emplace_back(new Row(rowGrid[i][j]->minX, onLeftOfBlk, rowGrid[i][j]->siteW, rowGrid[i][j]->coord.y));
+                        rowGrid[i][j]->updateRow(onRightofBlk, rowGrid[i][j]->maxX);
+                    }
+                    else // 2-1-2. row_x_max > blk_x_max -> divide one to two
+                    {
+                        rowGrid[i][j]->updateRow(rowGrid[i][j]->minX, onLeftOfBlk);
+                    }
+                }
+                else // 2-3. row_x between blk_x_min and blk_x_max -> trim end
+                {
+                    if (onRightofBlk < rowGrid[i][j]->maxX)
+                    {
+                        rowGrid[i][j]->updateRow(onRightofBlk, rowGrid[i][j]->maxX);
+                    }
+                    else // complete inside the block
+                    {
+                        rowGrid[i][j]->updateRow(rowGrid[i][j]->minX, rowGrid[i][j]->minX); // set width = 0
+                    }
+                }
+            }
+        }

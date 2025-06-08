@@ -372,7 +372,7 @@ bool Legalizer::run_Legalizer(bool tryLessRow)
     setFinalPosition();
     calcFinalDisps();
 
-    printcheck_masDisp();
+    // printcheck_masDisp();
 
     return true;
 }

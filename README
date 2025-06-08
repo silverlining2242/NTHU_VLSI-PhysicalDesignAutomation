@@ -1,22 +1,22 @@
 --How to Compile
-$ cd HW4/src
+$ cd HW5/src
 $ make
-# An executable file "hw4" will be generated in "HW4/bin".
+# An executable file "hw5" will be generated in "HW5/bin".
 
---How to clean executable HW4/bin/hw4 and obj/*
+--How to clean executable HW5/bin/hw5 and obj/*
 $ make clean
 
 --How to Run
 Make sure in src as current directory
-$ ./hw4 <path/txt file> <path/outfile> <deadratio>
-$ ../bin/hw4 ../testcase/public3.txt ../output/public3.out 
+$ ./hw5 <path/txt file> <path/outfile> <deadratio>
+$ ../bin/hw5 ../testcase/public3.txt ../output/public3.out 
 # Run using script: -${TESTCASES} -j (run without judge or with)
 $ ./run.sh -3
 $ ./run.sh -3 -j
 
 --How to Run judge
-HW4_grading placed at the same level directory as HW4
-inside HW4/src
+HW5_grading placed at the same level directory as HW5
+inside HW5/src
 $ ./judge.sh
 
 --How to Run judge in the background and stor to the log
@@ -34,10 +34,10 @@ detail script can refer to:
 $ ./consolecheck.sh
 
 --How to print result in local printer
-cp ../output/public1.out ../../HW4_printer/output/ #move output to use printer
+cp ../output/public1.out ../../HW5_printer/output/ #move output to use printer
 
 --How to pull remote's .out to local to use local printer
-$ cd HW4/src
+$ cd HW5/src
 $ ./printer.sh -1
 
 wtih -2, can copy the local's figure result to another folder
