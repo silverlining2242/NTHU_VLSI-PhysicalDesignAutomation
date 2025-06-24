@@ -1,5 +1,10 @@
 CXX := g++ #-fsanitize=address
-CXXFLAGS := -std=c++17 -O3 -Wall -Wextra -pipe  #-march=native(cpu optimize for specific cpu hw) -pipe #-MMD # -Waa -Wextra: warning when compiling
+UNAME_S := $(shell uname -s)
+ifeq ($(UNAME_S), Darwin) # if macOS, to escape g++ default using Clang, change to g++
+	CXX := g++-14
+endif
+
+CXXFLAGS := -std=c++17 -O3 -Wall -Wextra -pipe  #-march=native(cpu optimize for specific cpu hw) -pipe #-MMD 
 CXXFLAGS += -DDEBUG_MODE=1
 LIBS := -lm
 EXEC := ../bin/hw5
@@ -9,8 +14,6 @@ SRC_DIRS := .\
 			data\
 			solver\
 			
-
-
 SRCS := $(wildcard $(SRC_DIRS:=/*.cpp))
 OBJS := $(SRCS:%.cpp=$(OBJ_DIR)/%.o)
 
@@ -18,7 +21,7 @@ OBJS := $(SRCS:%.cpp=$(OBJ_DIR)/%.o)
 all: $(EXEC)
 
 $(EXEC): $(OBJS)
-	$(CXX) $(LIBS) -o $@ $^
+	$(CXX) $(CXXFLAGS) $(LIBS) -o $@ $^
 
 $(OBJ_DIR)/%.o: %.cpp
 	@mkdir -p $(dir $@)

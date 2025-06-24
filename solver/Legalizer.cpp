@@ -30,6 +30,66 @@ int Legalizer::getSubRowIdx(const Row *row, const Cell *cell) const
     return best.first;
 }
 
+void Legalizer::divide2()
+{
+    std::sort(data->blockages.begin(), data->blockages.end(), [](const Blockage::ptr &a, const Blockage::ptr &b)
+              { return a->coord.x < b->coord.x; });
+    rowGrid.resize(data->rows.size());
+
+    for (size_t i = 0; i < data->rows.size(); ++i) // unique y, have already sort coord.y in parser
+        rowGrid[i].emplace_back(data->rows[i]);
+
+    for (const auto &blk : data->blockages)
+    {
+        for (size_t i = 0; i < data->rows.size(); ++i)
+        {
+            // 1. check vertical overlap
+            if (data->rows[i]->coord.y + data->rows[i]->h <= blk->coord.y || (blk->coord.y + blk->h) <= data->rows[i]->coord.y)
+                continue;
+
+            int onLeftOfBlk = data->rows[i]->getSiteX(blk->coord.x, std::floor);
+            int onRightofBlk = data->rows[i]->getSiteX((blk->coord.x + blk->w), std::ceil);
+
+            // 2. check horizontal overlap
+            for (auto it = rowGrid[i].begin(); it != rowGrid[i].end();)
+            // for (size_t j = 0; j < rowGrid[i].size(); ++j)
+            {
+                // 2-1. horizontal not overlap
+                if ((*it)->maxX <= onLeftOfBlk || onRightofBlk <= (*it)->minX)
+                {
+                    ++it;
+                    continue;
+                }
+                // 2-2. row_x < blk_x
+                if ((*it)->minX < onLeftOfBlk)
+                {
+                    // 2-2-1. row_x_max < blk_x_max -> divide one to two
+                    if (onRightofBlk < (*it)->maxX)
+                    {
+                        it = rowGrid[i].emplace(it, new Row((*it)->minX, onLeftOfBlk, (*it)->siteW, (*it)->coord.y)); // return value is at the newly inserted one
+                        ++it;
+                        (*it)->updateRow(onRightofBlk, (*it)->maxX);
+                    }
+                    else // 2-1-2. row_x_max > blk_x_max -> trim end
+                        (*it)->updateRow((*it)->minX, onLeftOfBlk);
+                }
+                else // 2-3. row_x between blk_x_min and blk_x_max -> trim front
+                {
+                    if (onRightofBlk < (*it)->maxX)
+                        (*it)->updateRow(onRightofBlk, (*it)->maxX);
+                    else // complete inside the block
+                    {
+                        // (*it)->updateRow((*it)->minX, (*it)->minX); // set width = 0
+                        it = rowGrid[i].erase(it);
+                        --it;
+                    }
+                }
+                ++it; // to next iteration
+            }
+        }
+    }
+}
+
 void Legalizer::divideRow()
 {
     std::sort(data->blockages.begin(), data->blockages.end(), [](const Blockage::ptr &a, const Blockage::ptr &b)
@@ -365,6 +425,9 @@ bool Legalizer::run_Legalizer(bool tryLessRow)
 {
     startTime = clock();
     divideRow();
+    divide2(); // TEST
+    printcheck_allRows();
+
     bool isFinish = abacus(tryLessRow);
     if (!isFinish)
         return false;
@@ -384,5 +447,50 @@ void Legalizer::printcheck_masDisp()
         double disp = cell->calcDisp();
         if (disp - data->maxDis > 0)
             std::cout << "violate cell, x_coord " << cell->name << "\n";
+    }
+}
+
+void Legalizer::printcheck_allRows()
+{
+    std::vector<std::vector<Row::ptr>> rowTemp;
+    std::vector<std::vector<Row::ptr>> rowTemp2;
+    /* print grid -> rowTemp */
+    for (size_t i = 0; i < rowGrid.size(); ++i)
+    {
+        // std::cout << rowGrid[i][0]->coord.y << " : ";
+        std::vector<Row::ptr> tempVec;
+        for (size_t j = 0; j < rowGrid[i].size(); ++j)
+        {
+            tempVec.emplace_back(rowGrid[i][j]);
+            // std::cout << rowGrid[i][j]->minX << " " << rowGrid[i][j]->maxX << " | ";
+        }
+        rowTemp.emplace_back(std::move(tempVec));
+        // std::cout << "\n";
+    }
+    /* print subRows -> rowTemp2 */
+    for (auto &row : data->rows)
+    {
+        // std::cout << row->coord.y << " : ";
+        std::vector<Row::ptr> tempVec2;
+        for (auto &subrow : row->subRows)
+        {
+            tempVec2.emplace_back(subrow);
+            // std::cout << subrow->minX << " " << subrow->maxX << " | ";
+        }
+        rowTemp2.emplace_back(std::move(tempVec2));
+        // std::cout << "\n";
+    }
+    /**/
+    assert(rowTemp.size() == rowTemp2.size() && "vecsize diff\n");
+    for (size_t i = 0; i < rowTemp.size(); ++i)
+    {
+        // std::cout << "size of them : " << rowTemp[i].size() << " " << rowTemp2[i].size() << "\n";
+        assert(rowTemp[i].size() == rowTemp2[i].size() && "size diff\n");
+
+        for (size_t j = 0; j < rowTemp[i].size(); ++j)
+        {
+            assert(rowTemp[i][j]->minX == rowTemp2[i][j]->minX && "min different\n");
+            assert(rowTemp[i][j]->maxX == rowTemp2[i][j]->maxX && "min different\n");
+        }
     }
 }

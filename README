@@ -29,16 +29,5 @@ $ # press 'ctrl + B', and then 'D' to leave the tmux session
 $ tmux ls            # list the current tmux windows
 $ tmux attach -t 0   # resume to the 0-th session
 
-
-detail script can refer to:
-$ ./consolecheck.sh
-
---How to print result in local printer
-cp ../output/public1.out ../../HW5_printer/output/ #move output to use printer
-
---How to pull remote's .out to local to use local printer
-$ cd HW5/src
-$ ./printer.sh -1
-
-wtih -2, can copy the local's figure result to another folder
-./printer.sh -2 {dir_name}
+--How to sync between local and remote machine
+rsync -avz ./HW5/src/ ttyang24@ic21:~/HW5/src/ 

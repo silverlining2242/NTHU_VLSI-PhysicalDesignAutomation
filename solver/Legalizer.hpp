@@ -5,9 +5,10 @@
 class Legalizer
 {
     Data *data;
-    std::vector<std::vector<Row *>> rowGrid;
+    std::vector<std::vector<Row::ptr>> rowGrid;
     /* deal with fixed blockage */
     void divideRow();
+    void divide2();
     /* opt func for abacus  */
     void calcFitX(Row *subRow, Cell *cell);
     void addCellToCluster(Cluster *cl, Cell *cell);
@@ -29,4 +30,5 @@ public:
 
     /* printcheck */
     void printcheck_masDisp();
+    void printcheck_allRows();
 };
