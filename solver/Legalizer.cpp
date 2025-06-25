@@ -9,9 +9,9 @@
 #include <climits>
 #include <cfloat>
 
-int Legalizer::getSubRowIdx(const Row *row, const Cell *cell) const
+int Legalizer::getSubRowIdx(int rowId, const Cell *cell) const
 {
-    const std::vector<Row::ptr> &subRows = row->subRows;
+    const std::vector<Row::ptr> &subRows = rowGrid[rowId];
     // .first: bestSubIdx  .second: minDisp
     std::pair<int, double> best = {-1, DBL_MAX};
     for (size_t i = 0; i < subRows.size(); ++i)
@@ -30,7 +30,7 @@ int Legalizer::getSubRowIdx(const Row *row, const Cell *cell) const
     return best.first;
 }
 
-void Legalizer::divide2()
+void Legalizer::divideRow()
 {
     std::sort(data->blockages.begin(), data->blockages.end(), [](const Blockage::ptr &a, const Blockage::ptr &b)
               { return a->coord.x < b->coord.x; });
@@ -52,7 +52,6 @@ void Legalizer::divide2()
 
             // 2. check horizontal overlap
             for (auto it = rowGrid[i].begin(); it != rowGrid[i].end();)
-            // for (size_t j = 0; j < rowGrid[i].size(); ++j)
             {
                 // 2-1. horizontal not overlap
                 if ((*it)->maxX <= onLeftOfBlk || onRightofBlk <= (*it)->minX)
@@ -60,24 +59,24 @@ void Legalizer::divide2()
                     ++it;
                     continue;
                 }
-                // 2-2. row_x < blk_x
+                // 2-2-1. row on left of blk
                 if ((*it)->minX < onLeftOfBlk)
                 {
-                    // 2-2-1. row_x_max < blk_x_max -> divide one to two
+                    // 2-2-1-a. row_x_max < blk_x_max -> divide to two rows
                     if (onRightofBlk < (*it)->maxX)
                     {
                         it = rowGrid[i].emplace(it, new Row((*it)->minX, onLeftOfBlk, (*it)->siteW, (*it)->coord.y)); // return value is at the newly inserted one
                         ++it;
                         (*it)->updateRow(onRightofBlk, (*it)->maxX);
                     }
-                    else // 2-1-2. row_x_max > blk_x_max -> trim end
+                    else // 2-1-2-b. trim end
                         (*it)->updateRow((*it)->minX, onLeftOfBlk);
                 }
-                else // 2-3. row_x between blk_x_min and blk_x_max -> trim front
+                else // 2-2-2. row on right of blk
                 {
-                    if (onRightofBlk < (*it)->maxX)
+                    if (onRightofBlk < (*it)->maxX) // 2-2-2-a. trim front
                         (*it)->updateRow(onRightofBlk, (*it)->maxX);
-                    else // complete inside the block
+                    else // 2-2-2-b. fully overlap -> delete
                     {
                         // (*it)->updateRow((*it)->minX, (*it)->minX); // set width = 0
                         it = rowGrid[i].erase(it);
@@ -90,74 +89,6 @@ void Legalizer::divide2()
     }
 }
 
-void Legalizer::divideRow()
-{
-    std::sort(data->blockages.begin(), data->blockages.end(), [](const Blockage::ptr &a, const Blockage::ptr &b)
-              { return a->coord.x < b->coord.x; });
-
-    for (const auto &blk : data->blockages)
-    {
-        for (Row::ptr &row : data->rows)
-        {
-            // 1. check vertical overlap
-            if (row->coord.y + row->h <= blk->coord.y || (blk->coord.y + blk->h) <= row->coord.y)
-                continue;
-
-            int alignBlk_onL = row->getSiteX(blk->coord.x, std::floor);
-            int alignBlk_onR = row->getSiteX((blk->coord.x + blk->w), std::ceil);
-            std::vector<Row::ptr> &subRows = row->subRows;
-            // 2. check horizontal overlap
-            for (auto it = subRows.begin(); it != subRows.end();)
-            {
-                // 2-1. horizontal not overlap
-                if ((*it)->maxX <= alignBlk_onL || alignBlk_onR <= (*it)->minX)
-                {
-                    ++it;
-                    continue;
-                }
-                // 2-2-1. row on left of blk
-                if ((*it)->minX < alignBlk_onL)
-                {
-                    // 2-2-1-a. row_x_max > blk_x_max -> divide to two rows
-                    if ((*it)->maxX > alignBlk_onR)
-                    {
-                        it = subRows.emplace(it, new Row((*it)->minX, alignBlk_onL, row->siteW, row->coord.y));
-                        ++it;
-                        (*it)->updateRow(alignBlk_onR, (*it)->maxX);
-                        ++it;
-                    }
-                    else // 2-1-1-b. trim end
-                    {
-                        (*it)->updateRow((*it)->minX, alignBlk_onL);
-                        ++it;
-                    }
-                }
-                else // 2-2-2. row on right of blk
-                {
-                    if ((*it)->maxX > alignBlk_onR) // 2-2-2-a. trim front
-                    {
-                        (*it)->updateRow(alignBlk_onR, (*it)->maxX);
-                        ++it;
-                    }
-                    else // 2-2-2-b. fully overlap, delete
-                    {
-                        it = subRows.erase(it);
-                    }
-                }
-            }
-        }
-    }
-    // sort each subrow
-    for (auto &row : data->rows)
-    {
-        if (!row->subRows.empty())
-        {
-            std::sort(row->subRows.begin(), row->subRows.end(), [](const Row::ptr &a, const Row::ptr &b)
-                      { return a->minX < b->minX; });
-        }
-    }
-    // Optimize: append 2D row* -> easier to access and calc Euc disp
-}
 void Legalizer::calcFitX(Row *subRow, Cell *cell)
 {
     // if cell outside subRow-> adjust to fit in the subrow (not align to site yet, just fit in)
@@ -343,7 +274,7 @@ bool Legalizer::abacus(bool tryLessRow)
                         break;
                 }
                 // **Greedy:  each cell at rows with y, only try with closest subRow
-                int subId = getSubRowIdx(data->rows[rowIdx].get(), cell.get());
+                int subId = getSubRowIdx(rowIdx, cell.get());
                 if (subId == -1)
                 {
                     rowIdx += step;
@@ -351,7 +282,7 @@ bool Legalizer::abacus(bool tryLessRow)
                 }
                 // Coord<double> coord_backup = cell->coord_opt;
                 // must have the valid subID
-                double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get());
+                double cost = placeRowTrial(rowGrid[rowIdx][subId].get(), cell.get());
                 if (cost < bestCost)
                 {
                     bestCost = cost;
@@ -376,27 +307,26 @@ bool Legalizer::abacus(bool tryLessRow)
                 rowIdx += step;
             }
         }
-        placeRowFinal(data->rows[bestIds.first]->subRows[bestIds.second].get(), cell.get());
+        placeRowFinal(rowGrid[bestIds.first][bestIds.second].get(), cell.get());
     }
 
     return true;
 }
-
 void Legalizer::setFinalPosition()
 {
     // in PlaceRowFinal we set at opt x (maynot align to site)
-    for (auto &row : data->rows)
+    for (auto &row : rowGrid)
     {
-        for (auto &subRow : row->subRows)
+        for (auto &subRow : row)
         {
             Cluster::ptr cl = subRow->last;
             while (cl)
             {
-                int x = row->getSiteX(cl->x);
+                int x = subRow->getSiteX(cl->x);
                 for (auto &cell : cl->member)
                 {
                     cell->coord_opt.x = x;
-                    cell->coord_opt.y = row->coord.y;
+                    cell->coord_opt.y = subRow->coord.y;
                     x += cell->w;
                 }
                 cl = cl->pre;
@@ -425,9 +355,6 @@ bool Legalizer::run_Legalizer(bool tryLessRow)
 {
     startTime = clock();
     divideRow();
-    divide2(); // TEST
-    printcheck_allRows();
-
     bool isFinish = abacus(tryLessRow);
     if (!isFinish)
         return false;
@@ -447,50 +374,5 @@ void Legalizer::printcheck_masDisp()
         double disp = cell->calcDisp();
         if (disp - data->maxDis > 0)
             std::cout << "violate cell, x_coord " << cell->name << "\n";
-    }
-}
-
-void Legalizer::printcheck_allRows()
-{
-    std::vector<std::vector<Row::ptr>> rowTemp;
-    std::vector<std::vector<Row::ptr>> rowTemp2;
-    /* print grid -> rowTemp */
-    for (size_t i = 0; i < rowGrid.size(); ++i)
-    {
-        // std::cout << rowGrid[i][0]->coord.y << " : ";
-        std::vector<Row::ptr> tempVec;
-        for (size_t j = 0; j < rowGrid[i].size(); ++j)
-        {
-            tempVec.emplace_back(rowGrid[i][j]);
-            // std::cout << rowGrid[i][j]->minX << " " << rowGrid[i][j]->maxX << " | ";
-        }
-        rowTemp.emplace_back(std::move(tempVec));
-        // std::cout << "\n";
-    }
-    /* print subRows -> rowTemp2 */
-    for (auto &row : data->rows)
-    {
-        // std::cout << row->coord.y << " : ";
-        std::vector<Row::ptr> tempVec2;
-        for (auto &subrow : row->subRows)
-        {
-            tempVec2.emplace_back(subrow);
-            // std::cout << subrow->minX << " " << subrow->maxX << " | ";
-        }
-        rowTemp2.emplace_back(std::move(tempVec2));
-        // std::cout << "\n";
-    }
-    /**/
-    assert(rowTemp.size() == rowTemp2.size() && "vecsize diff\n");
-    for (size_t i = 0; i < rowTemp.size(); ++i)
-    {
-        // std::cout << "size of them : " << rowTemp[i].size() << " " << rowTemp2[i].size() << "\n";
-        assert(rowTemp[i].size() == rowTemp2[i].size() && "size diff\n");
-
-        for (size_t j = 0; j < rowTemp[i].size(); ++j)
-        {
-            assert(rowTemp[i][j]->minX == rowTemp2[i][j]->minX && "min different\n");
-            assert(rowTemp[i][j]->maxX == rowTemp2[i][j]->maxX && "min different\n");
-        }
     }
 }

@@ -61,7 +61,7 @@ public:
         coord.x = minX;
         coord.y = y_;
     }
-    // align X to row Site
+    // align X to row 277
     int getSiteX(double arb_x, double (*func)(double) = std::round) const
     {
         return coord.x + func((arb_x - coord.x) / siteW) * siteW;
@@ -70,13 +70,13 @@ public:
     {
         minX = minX_;
         maxX = maxX_;
+        leftWidth = maxX - minX;
     }
     bool hasLeftSpace(double cell_w)
     {
         int adjustedWidth = (cell_w >= siteW) ? static_cast<int>(std::ceil(cell_w / siteW)) * static_cast<int>(siteW) : static_cast<int>(siteW);
 
         return adjustedWidth <= leftWidth;
-        // return cell_w <= leftWidth;
     }
     // ~Row(){} // use shared_ptr so no destructor needed
 };

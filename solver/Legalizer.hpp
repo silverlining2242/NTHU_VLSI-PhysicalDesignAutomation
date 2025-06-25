@@ -8,13 +8,12 @@ class Legalizer
     std::vector<std::vector<Row::ptr>> rowGrid;
     /* deal with fixed blockage */
     void divideRow();
-    void divide2();
     /* opt func for abacus  */
     void calcFitX(Row *subRow, Cell *cell);
     void addCellToCluster(Cluster *cl, Cell *cell);
     void placeCluster(const Row *subRow, Cluster *cl);
     void mergeToPrevCl(Cluster *prevCl, Cluster *cl, bool isFinal);
-    int getSubRowIdx(const Row *row, const Cell *cell) const;
+    int getSubRowIdx(int rowId, const Cell *cell) const;
     /* abacus  */
     double placeRowTrial(Row *subRow, Cell *cell);
     void placeRowFinal(Row *subRow, Cell *cell);
