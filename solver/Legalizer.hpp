@@ -29,5 +29,4 @@ public:
 
     /* printcheck */
     void printcheck_masDisp();
-    void printcheck_allRows();
 };

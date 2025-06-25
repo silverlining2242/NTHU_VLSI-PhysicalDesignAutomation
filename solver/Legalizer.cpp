@@ -9,33 +9,13 @@
 #include <climits>
 #include <cfloat>
 
-int Legalizer::getSubRowIdx(int rowId, const Cell *cell) const
-{
-    const std::vector<Row::ptr> &subRows = rowGrid[rowId];
-    // .first: bestSubIdx  .second: minDisp
-    std::pair<int, double> best = {-1, DBL_MAX};
-    for (size_t i = 0; i < subRows.size(); ++i)
-    {
-        if (!subRows[i]->hasLeftSpace(cell->w))
-            continue;
-        // adjust disp if cell is outsite the subrow
-        double disp = 0;
-        if (cell->coord.x < subRows[i]->minX)
-            disp = subRows[i]->minX - cell->coord.x;
-        else if (cell->coord.x + cell->w > subRows[i]->maxX)
-            disp = cell->coord.x + cell->w - subRows[i]->maxX;
-        if (disp < best.second)
-            best = {static_cast<int>(i), disp};
-    }
-    return best.first;
-}
-
 void Legalizer::divideRow()
 {
+    // ** must sort the blk by coord.x
     std::sort(data->blockages.begin(), data->blockages.end(), [](const Blockage::ptr &a, const Blockage::ptr &b)
               { return a->coord.x < b->coord.x; });
-    rowGrid.resize(data->rows.size());
 
+    rowGrid.resize(data->rows.size());
     for (size_t i = 0; i < data->rows.size(); ++i) // unique y, have already sort coord.y in parser
         rowGrid[i].emplace_back(data->rows[i]);
 
@@ -49,8 +29,8 @@ void Legalizer::divideRow()
 
             int onLeftOfBlk = data->rows[i]->getSiteX(blk->coord.x, std::floor);
             int onRightofBlk = data->rows[i]->getSiteX((blk->coord.x + blk->w), std::ceil);
-
             // 2. check horizontal overlap
+            // must use iterator as there are delete operation affecting the vector range 
             for (auto it = rowGrid[i].begin(); it != rowGrid[i].end();)
             {
                 // 2-1. horizontal not overlap
@@ -65,7 +45,8 @@ void Legalizer::divideRow()
                     // 2-2-1-a. row_x_max < blk_x_max -> divide to two rows
                     if (onRightofBlk < (*it)->maxX)
                     {
-                        it = rowGrid[i].emplace(it, new Row((*it)->minX, onLeftOfBlk, (*it)->siteW, (*it)->coord.y)); // return value is at the newly inserted one
+                        it = rowGrid[i].emplace(it, new Row((*it)->minX, onLeftOfBlk, (*it)->siteW, (*it)->coord.y));
+                        // insert at front of current it, and return value is at the newly inserted one
                         ++it;
                         (*it)->updateRow(onRightofBlk, (*it)->maxX);
                     }
@@ -78,7 +59,6 @@ void Legalizer::divideRow()
                         (*it)->updateRow(onRightofBlk, (*it)->maxX);
                     else // 2-2-2-b. fully overlap -> delete
                     {
-                        // (*it)->updateRow((*it)->minX, (*it)->minX); // set width = 0
                         it = rowGrid[i].erase(it);
                         --it;
                     }
@@ -140,7 +120,7 @@ void Legalizer::mergeToPrevCl(Cluster *prevCl, Cluster *cl, bool isFinal)
 double Legalizer::placeRowTrial(Row *subRow, Cell *cell)
 {
     Cluster::ptr tempC = Cluster::ptr(new Cluster());
-    // tempC will represetn cl value, only care about x, w, q, wgt
+    // tempC will represent cl value, only care about x, w, q, wgt
 
     calcFitX(subRow, cell); // cell make it into subRow
     Cluster::ptr cl = subRow->last;
@@ -176,20 +156,19 @@ double Legalizer::placeRowTrial(Row *subRow, Cell *cell)
         cell->coord_opt.y = subRow->coord.y;
 
         // [Cost Penalty Apply]: check if violates the max disp constraint after adding a cell to the cl
-        int alignX = subRow->getSiteX(tempC->x); // align cluster to rowSite //**FIX??
+        int alignX = subRow->getSiteX(tempC->x); // align cluster to rowSite 
         while (!clusterStack.empty())
         {
             for (auto &cell : clusterStack.top()->member)
             {
                 double copyX = cell->coord_opt.x;
-                cell->coord_opt.x = alignX;
+                cell->coord_opt.x = alignX; // update to calc the Disp
                 if (cell->calcDisp() > data->maxDis)
                 {
-                    cell->coord_opt.x = copyX;
+                    cell->coord_opt.x = copyX; // revert back to prev value
                     return DBL_MAX;
                 }
-                // if avalid, update cell x with alignX
-                cell->coord_opt.x = copyX;
+                cell->coord_opt.x = copyX; // revert back
                 alignX += cell->w;
             }
             clusterStack.pop();
@@ -234,6 +213,27 @@ void Legalizer::placeRowFinal(Row *subRow, Cell *cell)
     }
 }
 
+int Legalizer::getSubRowIdx(int rowId, const Cell *cell) const
+{
+    const std::vector<Row::ptr> &subRows = rowGrid[rowId];
+    // .first: bestSubIdx  .second: minDisp
+    std::pair<int, double> best = {-1, DBL_MAX};
+    for (size_t i = 0; i < subRows.size(); ++i)
+    {
+        if (!subRows[i]->hasLeftSpace(cell->w))
+            continue;
+        // adjust disp if cell is outsite the subrow
+        double disp = 0;
+        if (cell->coord.x < subRows[i]->minX)
+            disp = subRows[i]->minX - cell->coord.x;
+        else if (cell->coord.x + cell->w > subRows[i]->maxX)
+            disp = cell->coord.x + cell->w - subRows[i]->maxX;
+        if (disp < best.second)
+            best = {static_cast<int>(i), disp};
+    }
+    return best.first;
+}
+
 bool Legalizer::abacus(bool tryLessRow)
 {
     std::sort(data->cells.begin(), data->cells.end(), [](const Cell::ptr &a, const Cell::ptr &b)
@@ -250,14 +250,14 @@ bool Legalizer::abacus(bool tryLessRow)
                 return false;
             }
         }
-        //
-        int baseRowIdx = static_cast<int>(std::round((cell->coord.y - data->rows[0]->coord.y) / data->rowHeight)); // row must be sort
+        // Get the closest RowIdx
+        int baseRowIdx = static_cast<int>(std::round((cell->coord.y - data->rows[0]->coord.y) / data->rowHeight)); 
         int lowerBound = std::max(0, baseRowIdx - data->maxIdxOffset);
         int upperBound = std::min(static_cast<int>(data->rows.size()) - 1, baseRowIdx + data->maxIdxOffset);
 
-        // record base
+        // record best
         std::pair<int, int> bestIds = {-1, -1};
-        double bestCost = DBL_MAX; // FIX
+        double bestCost = DBL_MAX; 
 
         for (int phase = 0; phase < 2; ++phase) // phase 0: go down to lowerBound, phase1: go up to upperBound
         {
@@ -363,7 +363,6 @@ bool Legalizer::run_Legalizer(bool tryLessRow)
     calcFinalDisps();
 
     // printcheck_masDisp();
-
     return true;
 }
 

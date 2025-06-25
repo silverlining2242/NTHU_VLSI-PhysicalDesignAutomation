@@ -38,10 +38,9 @@ public:
     Cluster::ptr last;
     int leftWidth;
     int minX, maxX;
-    std::vector<Row::ptr> subRows;
 
     Row() : siteW(0), numSite(0), h(0), rowW(0), coord(0, 0), last(nullptr), leftWidth(0), minX(0), maxX(0) {}
-    // intial:
+    // during intial parse :
     Row(const std::string &name, int siteW_, int numSite_, int rowH_, int x_, int y_) : name(name), siteW(siteW_), numSite(numSite_), h(rowH_), last(nullptr)
     {
         coord = {x_, y_};
@@ -49,9 +48,8 @@ public:
         leftWidth = rowW;
         minX = x_;
         maxX = x_ + siteW_ * numSite_;
-        subRows.emplace_back(new Row(x_, x_ + siteW_ * numSite_, siteW_, y_)); // subRow's first item is itself-> to be cut
     }
-    Row(int minX, int maxX, int siteW_, int y_) // for subRow
+    Row(int minX, int maxX, int siteW_, int y_) // for subRow in rowGrid
     {
         this->minX = minX;
         this->maxX = maxX;
@@ -60,8 +58,10 @@ public:
         rowW = maxX - minX;
         coord.x = minX;
         coord.y = y_;
+        // not use numSite, but still update to make it consistent logically
+        numSite = leftWidth / siteW;
     }
-    // align X to row 277
+    // align X to row
     int getSiteX(double arb_x, double (*func)(double) = std::round) const
     {
         return coord.x + func((arb_x - coord.x) / siteW) * siteW;
