@@ -9,14 +9,14 @@ class Legalizer
     /* deal with fixed blockage */
     void divideRow();
     /* opt func for abacus  */
-    void calcFitX(Row *subRow, Cell *cell);
+    void calcFitX(Row *row, Cell *cell);
     void addCellToCluster(Cluster *cl, Cell *cell);
-    void placeCluster(const Row *subRow, Cluster *cl);
+    void placeCluster(const Row *row, Cluster *cl);
     void mergeToPrevCl(Cluster *prevCl, Cluster *cl, bool isFinal);
     int getSubRowIdx(int rowId, const Cell *cell) const;
     /* abacus  */
-    double placeRowTrial(Row *subRow, Cell *cell);
-    void placeRowFinal(Row *subRow, Cell *cell);
+    double placeRowTrial(Row *row, Cell *cell);
+    void placeRowFinal(Row *row, Cell *cell);
     bool abacus(bool tryLessRow);
     void setFinalPosition(); // set all cells in the cluster of each row
     /* put result to data */

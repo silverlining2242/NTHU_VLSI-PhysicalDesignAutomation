@@ -36,7 +36,7 @@ void InOutput::parseInputFile(const std::string &filename)
             iss >> cellName >> w >> h >> x >> y;
             Cell *cell = new Cell(cellName, w, h, x, y);
             data->cells.push_back(Cell::ptr(cell));
-            cellMap[cellName] = cell;
+            // cellMap[cellName] = cell; // no need to create Map, as no cell-net , net-cell relationship during parsing
         }
         else if (word == "NumBlockages")
         {
@@ -57,7 +57,6 @@ void InOutput::parseInputFile(const std::string &filename)
             iss >> nameR >> siteW >> rowH >> x >> y >> siteNum;
             Row *row = new Row(nameR, siteW, siteNum, rowH, x, y);
             data->rows.push_back(Row::ptr(row));
-            rowMap[nameR] = row;
         }
     }
     // sort the row by y
@@ -68,17 +67,15 @@ void InOutput::parseInputFile(const std::string &filename)
 
     printcheck_input();
     /*delete the map to free memory space*/
-    freeInputMapHash();
+    // freeInputMapHash();
 }
 
-void InOutput::freeInputMapHash()
-{
-    // release hash table memory
-    cellMap.clear();
-    cellMap.rehash(0);
-    rowMap.clear();
-    rowMap.rehash(0);
-}
+// void InOutput::freeInputMapHash()
+// {
+//     // release hash table memory
+//     cellMap.clear();
+//     cellMap.rehash(0);
+// }
 
 void InOutput::WriteOutput(const std::string &filepath)
 {

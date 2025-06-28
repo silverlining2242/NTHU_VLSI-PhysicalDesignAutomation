@@ -13,11 +13,7 @@ class InOutput
 public:
     InOutput(Data *data) : data(data) {};
     /*input parse*/
-    // key:blk name  value: a pointer to a Block object, **for symGroup storing  use name to get the Block *
-    std::unordered_map<std::string, Cell *> cellMap;
-    std::unordered_map<std::string, Row *> rowMap;
     void parseInputFile(const std::string &filename);
-    void freeInputMapHash(); // free the Maps
 
     /*output write result*/
     void WriteOutput(std::string const &filepath);

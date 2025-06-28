@@ -1,5 +1,6 @@
 
-# (1) use Eucilean distance to for each subRow selection -> 
+# (1) use Eucilean distance to for each subRow selection 
+-> Result: worse, as run all allowable rowId, the closest subRow is the smallest Eucilean distance 
 int Legalizer::getSubRowIdx(const Row *row, const Cell *cell) const
 {
     const std::vector<Row::ptr> &subRows = row->subRows;
@@ -27,19 +28,18 @@ int Legalizer::getSubRowIdx(const Row *row, const Cell *cell) const
     return best.first;
 }
 
-# as in (1) to adjust the abacus, to run to see all subRows (need to aware if reset coord_opt.x)
-                // **if run all subrow
-                cell->coord_opt = coord_backup;
-                for (int id = 0; id < static_cast<int>(data->rows[rowIdx]->subRows.size()); ++id)
-                {
-                    if (!data->rows[rowIdx]->subRows[id]->hasLeftSpace(cell->w))
-                        continue;
-                    double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get());
-                    if (cost < bestCost)
-                    {
-                        bestCost = cost;
-                        bestIds = {rowIdx, id};
-                    }
-                    // cell->coord_opt = coord_backup; //segFault? but if not don't refresh, we change the x so iteration not affect anything
-                }
+# (2) Run to see all subRows (need to aware if reset coord_opt.x)
+-> Result: worse, only 0.03 % improve on public 4 , but public 5, 6 time spend increase twice.
+                // **if run all subrow -> worse
+                // for (int id = 0; id < static_cast<int>(rowGrid[rowIdx].size()); ++id)
+                // {
+                //     if (!rowGrid[rowIdx][id]->hasLeftSpace(cell->w))
+                //         continue;
+                //     double cost = placeRowTrial(rowGrid[rowIdx][id].get(), cell.get());
+                //     if (cost < bestCost)
+                //     {
+                //         bestCost = cost;
+                //         bestIds = {rowIdx, id};
+                //     }
+                // }
 

@@ -30,7 +30,7 @@ void Legalizer::divideRow()
             int onLeftOfBlk = data->rows[i]->getSiteX(blk->coord.x, std::floor);
             int onRightofBlk = data->rows[i]->getSiteX((blk->coord.x + blk->w), std::ceil);
             // 2. check horizontal overlap
-            // must use iterator as there are delete operation affecting the vector range 
+            // must use iterator as there are delete operation affecting the vector range
             for (auto it = rowGrid[i].begin(); it != rowGrid[i].end();)
             {
                 // 2-1. horizontal not overlap
@@ -67,16 +67,18 @@ void Legalizer::divideRow()
             }
         }
     }
+    /* release blockage memory ahead */
+    data->blockages.clear(); // delete the pointer itself, as we use shared_ptr, once ref count = 0, it will release memory like for(auto &ptr: vec) delete ptr;
 }
 
-void Legalizer::calcFitX(Row *subRow, Cell *cell)
+void Legalizer::calcFitX(Row *row, Cell *cell)
 {
-    // if cell outside subRow-> adjust to fit in the subrow (not align to site yet, just fit in)
+    // if cell outside row-> adjust to fit in the row (not align to site yet, just fit in)
     cell->fitX = cell->coord.x; // **reset the cell->aligan(prev may use)
-    if (cell->coord.x < subRow->minX)
-        cell->fitX = subRow->minX;
-    else if (cell->coord.x > subRow->maxX - cell->w)
-        cell->fitX = subRow->maxX - cell->w;
+    if (cell->coord.x < row->minX)
+        cell->fitX = row->minX;
+    else if (cell->coord.x > row->maxX - cell->w)
+        cell->fitX = row->maxX - cell->w;
 }
 void Legalizer::addCellToCluster(Cluster *cl, Cell *cell)
 {
@@ -87,13 +89,13 @@ void Legalizer::addCellToCluster(Cluster *cl, Cell *cell)
     cl->q += cell->wgt * (cell->fitX - cl->w);
     cl->w += cell->w;
 }
-void Legalizer::placeCluster(const Row *subRow, Cluster *cl)
+void Legalizer::placeCluster(const Row *row, Cluster *cl)
 {
     cl->x = cl->q / cl->wgt;
-    if (cl->x < subRow->minX)
-        cl->x = subRow->minX;
-    if (cl->x > subRow->maxX - cl->w)
-        cl->x = subRow->maxX - cl->w;
+    if (cl->x < row->minX)
+        cl->x = row->minX;
+    if (cl->x > row->maxX - cl->w)
+        cl->x = row->maxX - cl->w;
 }
 void Legalizer::mergeToPrevCl(Cluster *prevCl, Cluster *cl, bool isFinal)
 {
@@ -117,19 +119,19 @@ void Legalizer::mergeToPrevCl(Cluster *prevCl, Cluster *cl, bool isFinal)
     // [placeTrial]: but in tempC we don't actually update all prevC, but here in trial, tempC seems like place at left most cluster that will have the ultimate calculated result
 }
 
-double Legalizer::placeRowTrial(Row *subRow, Cell *cell)
+double Legalizer::placeRowTrial(Row *row, Cell *cell)
 {
     Cluster::ptr tempC = Cluster::ptr(new Cluster());
     // tempC will represent cl value, only care about x, w, q, wgt
 
-    calcFitX(subRow, cell); // cell make it into subRow
-    Cluster::ptr cl = subRow->last;
+    calcFitX(row, cell); // cell make it into row
+    Cluster::ptr cl = row->last;
     // [Trial stage]: never actually add cell to cl, but use tempC as simulated cl
     if (!cl || cl->x + cl->w <= cell->fitX)
     {
         // [Trial] 1. Not overlap : place at fitX (not align yet)
         cell->coord_opt.x = cell->fitX;
-        cell->coord_opt.y = subRow->coord.y;
+        cell->coord_opt.y = row->coord.y;
     }
     else
     {
@@ -141,7 +143,7 @@ double Legalizer::placeRowTrial(Row *subRow, Cell *cell)
         while (true)
         {
             clusterStack.push(cl);
-            placeCluster(subRow, tempC.get());
+            placeCluster(row, tempC.get());
             const Cluster::ptr prevCl = cl->pre;
             if (prevCl && prevCl->x + prevCl->w > tempC->x)
             {
@@ -153,10 +155,10 @@ double Legalizer::placeRowTrial(Row *subRow, Cell *cell)
         }
         // have cell opt_x based on tempC (final merged cluster)
         cell->coord_opt.x = tempC->x + tempC->w - cell->w;
-        cell->coord_opt.y = subRow->coord.y;
+        cell->coord_opt.y = row->coord.y;
 
         // [Cost Penalty Apply]: check if violates the max disp constraint after adding a cell to the cl
-        int alignX = subRow->getSiteX(tempC->x); // align cluster to rowSite 
+        int alignX = row->getSiteX(tempC->x); // align cluster to rowSite
         while (!clusterStack.empty())
         {
             for (auto &cell : clusterStack.top()->member)
@@ -177,19 +179,19 @@ double Legalizer::placeRowTrial(Row *subRow, Cell *cell)
     return cell->calcDisp();
 }
 
-void Legalizer::placeRowFinal(Row *subRow, Cell *cell)
+void Legalizer::placeRowFinal(Row *row, Cell *cell)
 {
     // **actually place the row ,update row
-    subRow->leftWidth -= cell->w;
+    row->leftWidth -= cell->w;
 
-    calcFitX(subRow, cell); // update fitX
-    Cluster::ptr cl = subRow->last;
+    calcFitX(row, cell); // update fitX
+    Cluster::ptr cl = row->last;
     // [Final stage]: actually add cell to cl
     if (!cl || cl->x + cl->w <= cell->fitX)
     {
         // [Final] 1. Not overlap: create new Cluster and add to cl
-        subRow->last = Cluster::ptr(new Cluster(cell->fitX, cl));
-        cl = subRow->last;
+        row->last = Cluster::ptr(new Cluster(cell->fitX, cl));
+        cl = row->last;
         addCellToCluster(cl.get(), cell);
         // when add, the cell in cluster still not align will adjust at setFinalPosition
     }
@@ -199,7 +201,7 @@ void Legalizer::placeRowFinal(Row *subRow, Cell *cell)
         addCellToCluster(cl.get(), cell);
         while (true)
         {
-            placeCluster(subRow, cl.get());
+            placeCluster(row, cl.get());
             Cluster::ptr prevCl = cl->pre;
             if (prevCl && prevCl->x + prevCl->w > cl->x)
             {
@@ -209,25 +211,25 @@ void Legalizer::placeRowFinal(Row *subRow, Cell *cell)
             else
                 break;
         }
-        subRow->last = cl;
+        row->last = cl;
     }
 }
 
 int Legalizer::getSubRowIdx(int rowId, const Cell *cell) const
 {
-    const std::vector<Row::ptr> &subRows = rowGrid[rowId];
+    const std::vector<Row::ptr> &rows = rowGrid[rowId];
     // .first: bestSubIdx  .second: minDisp
     std::pair<int, double> best = {-1, DBL_MAX};
-    for (size_t i = 0; i < subRows.size(); ++i)
+    for (size_t i = 0; i < rows.size(); ++i)
     {
-        if (!subRows[i]->hasLeftSpace(cell->w))
+        if (!rows[i]->hasLeftSpace(cell->w))
             continue;
-        // adjust disp if cell is outsite the subrow
+        // adjust disp if cell is outsite the row
         double disp = 0;
-        if (cell->coord.x < subRows[i]->minX)
-            disp = subRows[i]->minX - cell->coord.x;
-        else if (cell->coord.x + cell->w > subRows[i]->maxX)
-            disp = cell->coord.x + cell->w - subRows[i]->maxX;
+        if (cell->coord.x < rows[i]->minX)
+            disp = rows[i]->minX - cell->coord.x;
+        else if (cell->coord.x + cell->w > rows[i]->maxX)
+            disp = cell->coord.x + cell->w - rows[i]->maxX;
         if (disp < best.second)
             best = {static_cast<int>(i), disp};
     }
@@ -251,13 +253,13 @@ bool Legalizer::abacus(bool tryLessRow)
             }
         }
         // Get the closest RowIdx
-        int baseRowIdx = static_cast<int>(std::round((cell->coord.y - data->rows[0]->coord.y) / data->rowHeight)); 
+        int baseRowIdx = static_cast<int>(std::round((cell->coord.y - data->rows[0]->coord.y) / data->rowHeight));
         int lowerBound = std::max(0, baseRowIdx - data->maxIdxOffset);
         int upperBound = std::min(static_cast<int>(data->rows.size()) - 1, baseRowIdx + data->maxIdxOffset);
 
         // record best
         std::pair<int, int> bestIds = {-1, -1};
-        double bestCost = DBL_MAX; 
+        double bestCost = DBL_MAX;
 
         for (int phase = 0; phase < 2; ++phase) // phase 0: go down to lowerBound, phase1: go up to upperBound
         {
@@ -273,36 +275,20 @@ bool Legalizer::abacus(bool tryLessRow)
                     if (std::abs(cell->coord.y - data->rows[rowIdx]->coord.y) >= bestCost)
                         break;
                 }
-                // **Greedy:  each cell at rows with y, only try with closest subRow
+                // **each cell at rows with y, only try with closest subrow(row with the same coord.y)
                 int subId = getSubRowIdx(rowIdx, cell.get());
                 if (subId == -1)
                 {
                     rowIdx += step;
                     continue;
                 }
-                // Coord<double> coord_backup = cell->coord_opt;
-                // must have the valid subID
                 double cost = placeRowTrial(rowGrid[rowIdx][subId].get(), cell.get());
                 if (cost < bestCost)
                 {
                     bestCost = cost;
                     bestIds = {rowIdx, subId};
                 }
-                // **if run all subrow
-                // cell->coord_opt = coord_backup;
-                // for (int id = 0; id < static_cast<int>(data->rows[rowIdx]->subRows.size()); ++id)
-                // {
-                //     if (!data->rows[rowIdx]->subRows[id]->hasLeftSpace(cell->w))
-                //         continue;
-                //     double cost = placeRowTrial(data->rows[rowIdx]->subRows[subId].get(), cell.get());
-                //     if (cost < bestCost)
-                //     {
-                //         bestCost = cost;
-                //         bestIds = {rowIdx, id};
-                //     }
-                //     // cell->coord_opt = coord_backup; //segFault? but if not don't refresh, we change the x so iteration not affect anything
-                // }
-
+                // **if run all subrow -> worse
                 // iterate update
                 rowIdx += step;
             }
