@@ -11,7 +11,6 @@ public:
     std::vector<Set> sets; // create the sets inside the p class
     int totalCutsize;
     int curr_setsMaxGain;
-    // func
 
     Partition(Input *input) : input(input)
     {
@@ -28,34 +27,47 @@ public:
         sets[1].setArea = sets[1].totalArea;
     }
 
-    void initial_partition(); // each cell assigned to the set
+    /*initial paratitoin methods*/
+    void initial_partition1(); // each cell assigned to the set
+    void initial_partition2();
+    void initial_partition_reg();
 
     /*net*/
     int update_isCut(Net *net);
-    void update_allNets(Input *input); // update isCritical and <pair>
-
+    void update_oneNets(Net *net); // update isCut, isCritical, pair_numCells{,}
+    void update_allNets(Input *input);
+    void update_cellNets(Cell *cell);
     void calc_totalCutsize(Input *input);
+
     /*cell*/
     void update_allCellsGain(Input *input);
 
     /*sets*/
-    // void update_setsCells();
+    // check area
+    int check_addArea(Cell *add_cell, int set_no); // for initial_P
+    int check_moveArea(Cell *tomove_cell);         // for get_baseCall check
+    // change setno and emplace to sets[0/1]
+    void CellAddToSet(Cell *cell, int setno); // for initial_p
+    // bucket manage
+    void updateGain_remove(Cell *cell);
+    void updateGain_add(Cell *cell);
 
-    /*partition operate*/
-    void CellAddToSet(Cell *cell, int setno);
-    int check_addArea(Cell *add_cell, int set_no);
-    int check_moveArea(Cell *tomove_cell);
-    Cell *get_baseCell();
+    /*FM */
+    Cell *get_baseCell(int setno = 1);
+    void moveCell(Cell *cell);        // in update_Gain
+    int update_Gain(Cell *base_cell); // update gain after select the base_cell
 
-    void update_Gain(Cell *base_cell); // update gain after select the base_cell
-
+    // if FM need to traverse all cells
+    std::vector<Cell *> move_seq; // use to track if cell in FM need swap out
+    void revert_move(Cell *cell);
+    
     /*destructor*/
     ~Partition()
     {
     }
 
     /*printcheck*/
-
-    void printcheck_P();
+    void printcheck_totalCut();
     void printcheck_sets();
+    void printcheck_InitArea(int missing);
 };

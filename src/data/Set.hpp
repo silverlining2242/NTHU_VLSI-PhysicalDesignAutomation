@@ -1,6 +1,8 @@
 #pragma once
 #include "Input.hpp"
 #include <unordered_map>
+#include <unordered_set>
+#include <map>
 #include <vector>
 #include <list>
 class Cell;
@@ -11,30 +13,19 @@ class Set
     Input *input; // when need to operate on the element from the other class, declare pointer to that class
 public:
     int setNo;
-    int numCells;
-    float totalArea;
-    float setArea;
-    std::vector<Cell *> setCells;
-    int pMax; // = max netnum of the cells
-    int maxGain;                                            
-    std::unordered_map<int, std::list<Cell *> *> bucketlist; // as len and idx of vector might change
+    long long numCells;
+    long long totalArea;
+    long long setArea;
+    std::unordered_set<Cell *> setCells;
+    std::map<int, std::list<Cell *>> bucketlist;
+    // std::unordered_map<int, std::list<Cell *>> bucketlist;    // use unordered_map for bucket
 
+    // For opts: pMax; maxGain, minGain(max netnum of the cells)
     Set() = default;
     Set(Input *input, int setNo);
 
-    // for bucket operate
-    Cell *get_MaxGainCell();
-    // void init_bucket();
-    // void insertNode();
-    // void insertNode(Cell *cell);
-    // void removeNode(Cell *cell);
-
     ~Set() //** release memory
     {
-        for (auto &[gain, listPtr] : bucketlist)
-        {
-            delete listPtr;
-        }
         bucketlist.clear();
     }
 };

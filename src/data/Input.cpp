@@ -75,8 +75,8 @@ void Input::parseInputFile(const std::string &filename)
             iss >> cellName >> libName;
             auto [wA, hA] = libCellSizes[libName].first;  // TA
             auto [wB, hB] = libCellSizes[libName].second; // TB
-            int sizeA = wA * hA;
-            int sizeB = wB * hB;
+            long long sizeA = wA * hA;
+            long long sizeB = wB * hB;
             Cell *cell = new Cell(cellName, sizeA, sizeB);
             cells.push_back(cell);
             cellMap[cellName] = cell;
@@ -105,7 +105,13 @@ void Input::parseInputFile(const std::string &filename)
                 net->cells.push_back(cell);
                 cell->nets.push_back(net);
                 cell->numNet++;
+                //
+                net->area_acc.first += cell->sizes[0];
+                net->area_acc.second += cell->sizes[1];
+                net->area_bound.first += cell->min_area;
+                net->area_bound.second += cell->max_area;
             }
+
             nets.emplace_back(net);
         }
     }
@@ -158,7 +164,7 @@ void Input::printcheckInput()
                   << ": netWt=" << n->netWt
                   << ": iscut=" << n->iscut
                   << ": isCritical=" << n->isCritical
-                  << ": pair=" << n->pair_numCells.first << ' ' << n->pair_numCells.second
+                  << ": pair=" << n->pair_numCells[0] << ' ' << n->pair_numCells[1]
                   << ", cells={ ";
 
         for (auto cell : n->cells)

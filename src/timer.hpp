@@ -84,4 +84,8 @@ public:
         std::chrono::duration<double> second = tagToTimer[tag].getDuration();
         std::cout << std::setw(maxTagLength + 2) << std::left << tag + ":" << second.count() << " s\n";
     }
+
+    double getTime(const std::string &tag) {
+        return tagToTimer[tag].getDuration().count();
+    }
 };
