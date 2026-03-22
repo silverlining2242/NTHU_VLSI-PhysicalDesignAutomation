@@ -29,5 +29,7 @@ for DEADSPACE in "${DEADSPACES[@]}"; do
         if $RUN_VERIFIER; then
             ../verifier/verify ../testcase/${TESTCASE}.txt ../output/${TESTCASE}.out $DEADSPACE
         fi
+        echo "copy output to ../../HW3_printer/output/"
+        cp ../output/${TESTCASE}.out ../../HW3_printer/output/
     done
 done

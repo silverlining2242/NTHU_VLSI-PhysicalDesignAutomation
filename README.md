@@ -1,6 +1,8 @@
 # PDA HW3 - Fixed-outline Slicing Floorplan Design
 112078502 楊婷婷
 
+In this homework, you are asked to adapt and implement an existing algorithm, published in the DAC-86 paper entitled <i>“A New Algorithm for Floorplan Design” by Wong and Liu</i>, for solving the fixed-outline slicing floorplan design problem with a set of hard blocks.
+
 Requirements refer to CS6135_HW3_spec.pdf
 
 # 1. How to compile, run and verify
@@ -131,4 +133,8 @@ Only slightly improve, so each SA run time and round not the critical thing
 (from prev commit)
 (1) When I wrote the perturb operation function of M3, I got the segmentation Fault. As seg fault related to memory, it should be on the process afterwards not relate to the simple vector exchange operation. I started to track the building tree and set position. In the end, it turns out that Balloting properties is # operands > # operator not >=.  I spend one days wasting time = =
 
-(2)  (from prev commit) I found that as dividing ln(P), avg_cost should be negative. I start to print out to track the change of each temperature, and another big issue is that if using the same bad answer accepting ratio (exp(-deltaCost / T)), it cannot converge due to the initial planning is not random (see the Critical Note). 
+(from prev commit) 
+(2)  I found that as dividing ln(P), avg_cost should be negative. I start to print out to track the change of each temperature, and another big issue is that if using the same bad answer accepting ratio (exp(-deltaCost / T)), it cannot converge due to the initial planning is not random (see the Critical Note). 
+
+# 5. Future Work
+Use random initial (with more degree of entropy), and use the regular calculated SA paremeter settings.
