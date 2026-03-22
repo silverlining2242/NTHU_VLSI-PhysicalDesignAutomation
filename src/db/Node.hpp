@@ -24,7 +24,7 @@ public:
     };
 
     std::vector<Choice> areaChoices;
-
+    std::vector<int> valid_Choices_id;
     Node(int type, Block *block);
     void updateNodeChoices();
 };

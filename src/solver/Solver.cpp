@@ -55,6 +55,7 @@ std::vector<int> Solver::getInitialExpression()
             expression.emplace_back(Type::H_CUT); // -2: HOROZONTAL CUT
     }
 #ifdef PRINT
+    std::cout << "intial expression:\n";
     printcheck_all(1, &expression);
 #endif
 
@@ -63,14 +64,13 @@ std::vector<int> Solver::getInitialExpression()
 
 std::shared_ptr<Node> Solver::buildTreePostfix(std::vector<int> &expression)
 {
-    // std::stack<Node *> st;
-    std::stack<std::shared_ptr<Node>> st;
+    std::stack<std::shared_ptr<Node>> st; // =stack<Node *>st;
     for (auto &id : expression)
     {
         if (id < 0) // H or V
         {
             // Node *opNode = new Node(id, nullptr);
-            auto opNode = std::make_shared<Node>(id, nullptr); // std::shared_ptr<Node>
+            auto opNode = std::make_shared<Node>(id, nullptr);
             opNode->right = st.top();
             st.pop();
             opNode->right->parent = opNode.get(); // set parent
@@ -95,8 +95,9 @@ std::shared_ptr<Node> Solver::buildTreePostfix(std::vector<int> &expression)
     return st.top(); // root of the tree = stack top
 }
 
-void Solver::setPosition(const std::shared_ptr<Node> &node, size_t choice_id, int x, int y) // change Node *node-> shared_ptr<Node> & node
+void Solver::setPosition(const std::shared_ptr<Node> &node, size_t choice_id, int x, int y)
 {
+    // change Node *node-> shared_ptr<Node> & node
     Node::Choice &choice = node->areaChoices[choice_id];
     //
     if (node->type == Type::BLOCK)
@@ -114,22 +115,35 @@ void Solver::setPosition(const std::shared_ptr<Node> &node, size_t choice_id, in
 }
 
 /*perturb*/
-int Solver::getRandomIndex(int size, unsigned int seed)
+int Solver::getRandomIndex(int size, std::mt19937 &rng, int mode)
 {
-    // std::random_device rd; // non-deterministic seed
-    // std::cout << "Seed: " << rd() << "\n";
-    // std::default_random_engine rng(rd());
-    //
-    if (size <= 0)
-        assert(false && "random is wrong\n");
-    seed = std::random_device{}();
-    std::cout << "seed: " << seed << "\n";
-    std::mt19937 rng(seed);
-    return rng() % size; // **Fix: if size=0 will error
+    assert(size > 0 && "getRandomIndex: size must be > 0 to generate [0, size-1]"); // if size > 0 is false
 
-    // std::default_random_engine rng(seed);
-    // std::uniform_int_distribution<int> dist(0, size - 1);
-    // return dist(rng);
+    if (mode == 1)
+    {
+        if (size == 3)
+        {
+            std::discrete_distribution<int> dist({0.9, 0.05, 0.05});
+            return dist(rng);
+        }
+        else if (size == 4)
+        {
+            std::discrete_distribution<int> dist({0.4, 0.1, 0.1, 0.4});
+            return dist(rng);
+        }
+    }
+    std::uniform_int_distribution<> dist(0, size - 1); // included both end [0, size - 1]
+    return dist(rng);
+}
+double Solver::getRandomNum(std::mt19937 &rng)
+{
+    std::uniform_real_distribution<double> dist(0.0, 1.0);
+    double val;
+    do
+    {
+        val = dist(rng);
+    } while (val <= 0.0 || val >= 1.0); // exclude 0 and 1
+    return val;
 }
 
 std::vector<int> Solver::perturbOpt(std::vector<int> expression, int type)
@@ -139,25 +153,38 @@ std::vector<int> Solver::perturbOpt(std::vector<int> expression, int type)
 
     std::vector<int> opt_ids;
     std::vector<int> num_ids;
-    for (size_t i = 0; i < expression.size(); ++i)
+    for (size_t i = 0; i < expression.size(); ++i) // Time: O(n), where n <=300
     {
         if (expression[i] < 0)
             opt_ids.push_back(i);
         else
             num_ids.push_back(i);
     }
-    if (type == 0)
-    {                                            // M1: Num(Operand) swap
-        int rnd = rand() % (num_ids.size() - 1); // getRandomIndex(num_ids.size() - 1, 0);
+    if (type == 3) // M4: random Num swap
+    {
+        int rnd = 0;
+        int rnd_2 = 0;
+        while (rnd == rnd_2)
+        {
+            rnd = rand() % (num_ids.size() - 1);
+            rnd_2 = rand() % (num_ids.size() - 1);
+        }
+        int id_1 = num_ids[rnd];
+        int id_2 = num_ids[rnd_2];
+        std::swap(expression[id_1], expression[id_2]);
+    }
+    if (type == 0) // M1: adjacent Num(Operand) swap
+    {
+        int rnd = rand() % (num_ids.size() - 1);
         int id_1 = num_ids[rnd];
         int id_2 = num_ids[rnd + 1];
         std::swap(expression[id_1], expression[id_2]);
     }
-    if (type == 1) // M2: Complment a subchain // use one
+    if (type == 1) // M2: Complment a subchain
     {
-        int rnd = rand() % opt_ids.size(); // getRandomIndex(opt_ids.size(), 0); // in the list where it is H/V
-        int e = opt_ids[rnd];              // end idx of exp 4 6 7  -> opt 1 2 3 HVHV
-        int s = e, t = e;                  // s/ t idx of exp
+        int rnd = rand() % opt_ids.size();
+        int e = opt_ids[rnd];
+        int s = e, t = e;
         while (s - 1 >= 0 && expression[s - 1] < 0)
             --s;
         while (t + 1 < len && expression[t + 1] < 0)
@@ -186,16 +213,12 @@ std::vector<int> Solver::perturbOpt(std::vector<int> expression, int type)
                 if (isPolish_Ballot(expression))
                 {
                     swapped = true;
-                    // std::cout << "PASS the polish/Baloot\n";
                     break;
                 }
                 else
                 {
-                    // std::cout << "fail the polish/Baloot\n";
                     std::swap(expression[e_idx], expression[e_idx + 1]); // revert
                 }
-
-                // std::cout << "swap with e_idx +1 is done \n";
             }
             else if (swapped == false && e_idx - 1 >= 0 && expression[e_idx - 1] >= 0)
             {
@@ -203,23 +226,18 @@ std::vector<int> Solver::perturbOpt(std::vector<int> expression, int type)
                 if (isPolish_Ballot(expression))
                 {
                     swapped = true;
-                    // std::cout << "PASS the polish/Baloot-2\n";
                     break;
                 }
                 else
                 {
-                    // std::cout << "fail the polish/Baloot-2\n";
                     std::swap(expression[e_idx], expression[e_idx - 1]); // revert
                 }
             }
-            // if no num on H/V OR index is at the start and end
-            // std::cout << "before the erase\n";
             if (!swapped)
             {
                 opt_ids.erase(opt_ids.begin() + id_3);
             }
         }
-        // std::cout << "jumpt of the while loop okay\n";
     }
     // printcheck_all(2, &expression);
     return expression;
@@ -240,18 +258,15 @@ bool Solver::isPolish_Ballot(std::vector<int> &expression)
             cnt_opt++;
             if (expression[i] == expression[i + 1])
             {
-                // std::cout << "violate Polish, is: " << expression[i] << ", " << expression[i + 1] << "\n";
                 isPolish = false;
                 break;
             }
         }
         else
             cnt_num++;
-
         // check Ballot
         if (cnt_num <= cnt_opt)
         {
-            // std::cout << "violate Ballot, the i is: " << i << "\n";
             isBallot = false;
             break;
         }
@@ -262,11 +277,8 @@ bool Solver::isPolish_Ballot(std::vector<int> &expression)
         cnt_num++;
     if (cnt_num <= cnt_opt) //**must <=!!!
     {
-        // std::cout << "violate Ballot, the i is: " << expression.size() - 1 << "\n";
         isBallot = false;
     }
-
-    // std::cerr << "checking isPolish_Ballot is done\n";
     return (isPolish && isBallot);
 }
 
@@ -285,159 +297,302 @@ int Solver::getChoiceIdex(const std::shared_ptr<Node> &root) // also get the min
         // int w = root->areaChoices[i].w_Node - data->len_area;
         // int h = root->areaChoices[i].h_Node - data->len_area;
         // long long calc = w + h;
+        if (w <= data->len_area && h <= data->len_area)
+            root->valid_Choices_id.push_back(i);
+
         if (calc < minArea)
         {
             minArea = calc;
             choice_id = int(i);
-            // std::cout <<"update the choice_id: " << minArea << ' ' << choice_id <<"\n";
         }
     }
     // std::cout << "getChoiceIdex final minArea, choice_id: " << minArea << ' ' << choice_id << "\n";
-    return choice_id;
+    if (root->areaChoices[0].w_Node > data->len_area || root->areaChoices[0].h_Node > data->len_area)
+    {
+        auto it = std::find(root->valid_Choices_id.begin(), root->valid_Choices_id.end(), choice_id);
+        if (it != root->valid_Choices_id.end())
+            root->valid_Choices_id.erase(it);
+    }
+    std::swap(root->areaChoices[choice_id], root->areaChoices[0]);
+
+    return 0;
 }
-std::pair<bool, double> Solver::getCost(std::vector<int> &expression, double alpha, double beta, int mode) // and update Data
+std::pair<bool, double> Solver::getCost(std::vector<int> &expression, double alpha, double beta, int print, int mode) // and update Data
 {
-    // Node *root = buildTreePostfix(expression); // also calc area choices vector
-    std::shared_ptr<Node> root = buildTreePostfix(expression);
+    // build tree and calc each node's area choices
+    std::shared_ptr<Node> root = buildTreePostfix(expression); // = Node *root = ...
     int choice_id = getChoiceIdex(root);
+    // Area:
     data->total_area = root->areaChoices[choice_id].h_Node * root->areaChoices[choice_id].w_Node;
     double minArea = double(data->total_area);
-
+    // WL:
     setPosition(root, choice_id, 0, 0);
     double wireLength = double(getWirelength());
-    data->total_wirelen = wireLength;
+    data->total_wirelen = wireLength; // **update the output here!!
 
     bool AreaFit = false;
     if (root->areaChoices[choice_id].w_Node <= data->len_area && root->areaChoices[choice_id].h_Node <= data->len_area)
         AreaFit = true;
-    if (mode == 1)
-        std::cout << root->areaChoices[choice_id].w_Node << ' ' << root->areaChoices[choice_id].h_Node << "\n";
-    // print check
-    printcheck_BlkOverlap();
-    return {AreaFit, minArea + wireLength};
-    // return alpha * minArea + beta * wireLength;
-}
-
-bool Solver::Simulated_Annealing(bool prev, double P, double epsilon, double r, int k, double alpha, double beta, int timeLimit)
-{
-    // Initial
-    std::vector<int> E = getInitialExpression(); // initial solution
-
-    if (prev)
+    // Cost
+    if (AreaFit && mode != 2)
     {
-        E.clear();
-        E = this->E_class;
+        alpha = 0;
+        // beta = 1.5;
     }
-    std::cout << "init expression :\n";
-    printcheck_all(1, &E);
+    if (!AreaFit && mode == 1)
+    {
+        int overflowW = std::max(0, root->areaChoices[choice_id].w_Node - int(data->len_area));
+        int overflowH = std::max(0, root->areaChoices[choice_id].h_Node - int(data->len_area));
+        minArea = (1 + 10.0 * (overflowW + overflowH) / data->len_area) * root->areaChoices[choice_id].w_Node * root->areaChoices[choice_id].h_Node;
+    }
+    // print check
+    // if (print == 1)
+    //     std::cout << root->areaChoices[choice_id].w_Node << ' ' << root->areaChoices[choice_id].h_Node << "\n";
+    // printcheck_BlkOverlap();
+    //
+    return {AreaFit, alpha * minArea + beta * wireLength};
+}
+void Solver::Remedy(std::vector<int> &E_re)
+{
+    unsigned int seed = 66888; // 12345
+    std::mt19937 rng(seed);
+    double WL_min = LLONG_MAX;
+    std::vector<int> Best_re;
+    int perturb_num = 5;
+    double start_time = clock();
+    while (true)
+    {
+        int type = getRandomIndex(4, rng, 1); // maybe new mode 2
+        std::vector<int> NE = E_re;
+        for (int i = 0; i < perturb_num; ++i)
+        {
+            NE = perturbOpt(NE, 3); // type 3 (M4)
+        }
+        std::shared_ptr<Node> root = buildTreePostfix(NE); // = Node *root = ...
+        // int choice_id = getChoiceIdex(root); // no need,
+        int size = root->valid_Choices_id.size();
+        std::cout << "the root has " << size << "of valid choices\n";
+        if (size == 0)
+            continue;
+
+        for (int i = 0; i < size; i++)
+        {
+            setPosition(root, root->valid_Choices_id[i], 0, 0);
+            double WL = double(getWirelength());
+            if (WL < WL_min)
+            {
+                WL_min = WL;
+                Best_re = NE;
+            }
+        }
+        double curTime = (clock() - start_time) / (long double)CLOCKS_PER_SEC;
+        if (curTime > 120)
+        {
+            std::cout << "force break of remedy!!\n";
+            break;
+        }
+    }
+    std::pair<bool, double> final = getCost(Best_re, 1, 1, 1, 2);
+}
+void Solver::SA_Find(double P, double epsilon, double r, int k, double alpha, double beta, int timeLimit, double uphill_rate, int time_all)
+{
+    std::vector<int> E_init = getInitialExpression(); // initial solution
+    
+    bool validArea = false;
+    int modeOfCost = 1;
+    this->total_time = time_all;
+    // while(!validArea){ //TODO: wrap anther round of SA fail
+    validArea = Simulated_Annealing(E_init, P, epsilon, r, k, alpha, beta, timeLimit, modeOfCost, uphill_rate);
+    
+    std::vector<int> E_re = E_init;
+    // remedy
+    if (!validArea)
+    {
+        Remedy(E_re);
+        std::pair<bool, double> final = getCost(E_re, alpha, beta, 1, 0);
+        printcheck_all(1, &E_re);
+    }
+
+}
+bool Solver::Simulated_Annealing(std::vector<int> &E_init, double P, double epsilon, double r, int k, double alpha, double beta, int timeLimit, int modeofCost, double uphill_rate)
+{
+    /*get init Expression and init_Cost -> in SA_Find*/
+    // std::vector<int> E = getInitialExpression(); // initial solution
+    std::vector<int> E = E_init;
     if (!isPolish_Ballot(E))
         assert(false && "E is not valid\n");
-
     std::vector<int> IE = E;
-    // double cost_E = getCost(E, alpha, beta).second;
-    double cost_E = getCost(E, alpha, beta, 0).second;
+    double cost_E = getCost(E, alpha, beta, 0, 0).second;
     double cost_IE = cost_E;
-    std::cout << "initial cost: " << cost_E << "\n";
-    // record the best
-    std::vector<int> Best = E;
+    std::vector<int> Best = E; // record best
     double cost_Best = cost_E;
+    double uphill_rate_init = uphill_rate;
+    //
+    std::vector<int> Best_valid = E;
+    double cost_Bestvalid = cost_E;
 
-    double avg_delta = 220000; // 1000; // 1e-3; // assume small initial avg delta (or precompute)
+    /*parameter setting - outside iteration */
+    double avg_delta = 1000;
     double T = -avg_delta / std::log(P);
-    std::cout << "T / P / ln P/ avg_delta is  " << T << ' ' << P << ' ' << std::log(P) << ' ' << avg_delta << "\n";
+    double T_init = T;
+    int N = k * E.size(); // # for per temperature
+    /*parameter setting - inside iteration */
+    // double uphill_rate = 1e-; // std::exp(-deltaCost / T)
+    double dist_rate = 0.5;
+    double rejRate_bench = 0.4;
 
-    int N = k * E.size(); // total iterations per temperature
-    std::cout << " N is : " << N << "\n";
+    /*print check*/
+    // std::cout << "init expression :\n";
+    // printcheck_all(1, &IE);
+    // std::cout << "initial cost: " << cost_E << "\n";
+    // std::cout << "T / P / ln P/ avg_delta is  " << T << ' ' << P << ' ' << std::log(P) << ' ' << avg_delta << "\n";
 
-    // std::vector<int> NE;
-    int MT, uphill, reject;
-    int count = k;
-    bool outOfTime = false;
-    int m1 = 0, m2 = 0, m3 = 0;
-    int m2_ok, m3_ok;
+    int m1 = 0, m2 = 0, m3 = 0, m4 = 0;
+    int m1_ok = 0, m2_ok = 0, m3_ok = 0, m4_ok = 0;
 
-    Timer timer(timeLimit);
-    do
+    /*random set*/
+    unsigned int seed = 66888; // 12345
+    std::mt19937 rng(seed);
+    /*timer */
+    double start_time = clock(); // timer: all
+
+    int count_Iter = 0;
+    //
+    bool validArea = false;
+    while (true)
     {
-        MT = uphill = reject = 0;
-        do
+        count_Iter++;
+        bool outOfTime = false;
+        Timer timer(timeLimit);
+        int MT = 0, uphill = 0, reject = 0;
+        T = T_init;
+        uphill_rate = uphill_rate_init;
+        do // many Temp
         {
-            int type = rand() % 3;
-            // std::cout << "perturb begin with type " << type << "\n";
-            std::vector<int> NE = perturbOpt(E, type);
-            if (type == 0)
-                m1++;
-            else if (type == 1)
-                m2++;
-            else if (type == 2)
-                m3++;
-            double cost_NE = getCost(NE, alpha, beta, 0).second; // calc area , WL and set position
-            double deltaCost = cost_NE - cost_E;
-
-            MT++;
-            bool accept = false;
-
-            if (deltaCost <= 0)
-                accept = true;
-            else if (((double)rand() / RAND_MAX) < 0.00000000001) // std::exp(-deltaCost / T)) // std::exp(-deltaCost / T)) // escape local minima
+            MT = uphill = reject = 0;
+            do // each Temp
             {
-                // std::cout << "bad ans but accept as random < exp " << (double)rand() / RAND_MAX << ' ' << std::exp(-deltaCost / T) << "\n";
-                std::cout << "accept bas ans at T/ exp( )" << T << ' ' << std::exp(-deltaCost / T) << "\n";
-                accept = true;
-                uphill++;
-            }
-
-            if (accept) // record the best E and use NE for next round
-            {
-                // debug
-                // if (prev)
-                // {
-                //     if (cost_NE >= cost_IE)
-                //         assert(false && " this is error\n");
-                // }
-                if (type == 1)
-                    m2_ok++;
-                if (type == 2)
-                    m3_ok++;
+                int mode = (T < dist_rate * T_init) ? 1 : 0;
+                int type = 0;
+                if ((double)reject / MT > rejRate_bench)
+                    type = getRandomIndex(4, rng, mode);
+                else
+                    type = getRandomIndex(3, rng, mode);
+                std::vector<int> NE = perturbOpt(E, type);
+                if (type == 0)
+                    m1++;
+                else if (type == 1)
+                    m2++;
+                else if (type == 2)
+                    m3++;
+                else if (type == 3)
+                    m4++;
                 //
-                E = NE;
-                cost_E = cost_NE;
-                if (cost_E < cost_Best)
+                double cost_NE = getCost(NE, alpha, beta, 0, modeofCost).second;
+                double deltaCost = cost_NE - cost_E;
+                MT++;
+                bool accept = false;
+
+                if (deltaCost <= 0)
+                    accept = true;
+                // escape local minima
+                else if (getRandomNum(rng) < uphill_rate)
                 {
-                    std::cout << "cost are updated " << cost_E << ' ' << cost_Best << "\n";
-                    printcheck_all(1, &E);
-                    Best = E;
-                    cost_Best = cost_E;
+                    // std::cout << "bad ans accepted(uphill ++): as Random <  " << uphill_rate << "\n";
+                    accept = true;
+                    uphill++;
                 }
-            }
-            else
+
+                if (accept) // record the best E and use NE for next round
+                {
+                    // printcheck
+                    if (type == 0)
+                        m1_ok++;
+                    else if (type == 1)
+                        m2_ok++;
+                    else if (type == 2)
+                        m3_ok++;
+                    else if (type == 3)
+                        m4_ok++;
+                    //
+                    E = NE;
+                    cost_E = cost_NE;
+                    if (cost_E < cost_Best)
+                    {
+                        // printcheck
+                        // std::cout << "cost are updated " << cost_E << ' ' << cost_Best << "\n";
+                        // printcheck_all(1, &E);
+
+                        Best = E;
+                        cost_Best = cost_E;
+                    }
+                }
+                else
+                {
+                    reject++;
+                }
+
+            } while (uphill < N && MT < 2 * N);
+
+            T = r * T; // temparature reduced
+            uphill_rate = r * uphill_rate;
+            if (timer.overTime())
+                outOfTime = true;
+            // printcheck
+            // std::cout << "-----Per Temp-----current T : " << T << "\n";
+            // std::cout << "reject / uphill/ uphill_rate : " << reject << ' ' << uphill << ' ' << uphill_rate << "\n";
+            // if ((double)reject / MT > 0.95)
+            //     std::cout << "break SA, as reject rate > 95%\n";
+            // else if (T <= epsilon)
+            //     std::cout << "break SA, as T <= epsilon\n";
+            // else if (outOfTime)
+            //     std::cout << "break SA, as outOftime\n";
+
+        } while ((double)reject / MT <= 0.95 && T > epsilon && !outOfTime);
+
+        E = Best;
+        std::pair<bool, double> result;
+        result = getCost(E, alpha, beta, 1, modeofCost);
+        validArea = result.first;
+        cost_Best = result.second;
+        if (validArea)
+        {
+            Best_valid = E;
+            if (cost_Best < cost_Bestvalid)
             {
-                reject++;
+                cost_Bestvalid = cost_Best;
+                Best_valid = E;
             }
-            // std::cout << uphill << "<- uphill \n";
+        }
+        // until finding the valid SA:
+        if (!validArea)
+        {
+            // std::cout << " trying the SA: \n";
+        }
+        double curTime = (clock() - start_time) / (long double)CLOCKS_PER_SEC;
+        if (curTime > this->total_time)
+        {
+            std::cout << "force break !!\n";
+            break;
+        }
+    }
 
-        } while (uphill < N && MT < 2 * N);
-        count = r * k;
-        T = r * T; // temparature reduced
-        std::cout << "current T is " << T << "\n";
-        if (timer.overTime())
-            outOfTime = true;
+    // get final
+    std::pair<bool, double> final = getCost(Best, alpha, beta, 1, 0);
+    if (!final.first)
+    {
+        final = getCost(Best_valid, alpha, beta, 1, 0);
+    }
+    // printcheck
+    // std::cout << "!!!!!!!!!!!!!!after SA, Best cost / Init Cost:  " << final.second << ' ' << cost_IE << "\n";
+    // if (IE == Best)
+    //     std::cout << "it's the same!!\n";
+    // std::cout << " the final m1,2,3,4:  " << m1 << ' ' << m2 << ' ' << m3 << ' ' << m4 << "\n";
+    // std::cout << " m1_ok, m2_ok, m3_ok, m4_ok: " << m1_ok << ' ' << m2_ok << ' ' << m3_ok << ' ' << m4_ok << "\n";
+    // printcheck_all(1, &Best);
+    // std::cout << "SA finished. Best cost: " << cost_Best << "  Init Cost: " << cost_IE << "\n";
 
-    } while ((double)reject / MT <= 0.95 && T > epsilon && !outOfTime);
-
-    // double final = getCost(Best, alpha, beta);
-    std::pair<int, double> final = getCost(Best, alpha, beta, 1);
-    this->E_class = Best;
-    std::cout << "after SA, the cost Best: " << final.second << "\n";
-    if (IE == Best)
-        std::cout << "it's the same!!\n";
-    std::cout << " the final m1,2,3 " << m1 << ' ' << m2 << ' ' << m3 << "\n";
-    std::cout << " m2_ok, m3_ok : " << m2_ok << ' ' << m3_ok << "\n";
-
-    printcheck_all(1, &Best);
-    std::cout << "SA finished. Best cost: " << cost_Best << "  Init Cost: " << cost_IE << "\n";
-
-    if (final.first > data->len_area || final.second > data->len_area)
+    if (!final.first)
         return false;
     else
         return true;
@@ -533,9 +688,6 @@ bool Solver::printcheck_BlkOverlap()
             }
         }
     }
-
-    // if (!hasOverlap)
-    //     std::cout << "No overlap detected among blocks.\n";
 
     return hasOverlap;
 }

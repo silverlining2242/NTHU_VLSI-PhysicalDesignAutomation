@@ -3,6 +3,7 @@
 #include "../db/Node.hpp"
 #include <vector>
 #include <stack>
+#include <random>
 
 class Node;
 class Solver
@@ -12,7 +13,7 @@ class Solver
 
 public:
     Solver(Data *data) : data(data) {}
-
+    int total_time = 90;
     // expression stores id of data->blocks array
     std::vector<int> getInitialExpression();
     void setPosition(const std::shared_ptr<Node> &node, size_t choice_id, int x, int y);
@@ -20,19 +21,21 @@ public:
     std::shared_ptr<Node> buildTreePostfix(std::vector<int> &expression); // also get areaChoice of each node
     int getChoiceIdex(const std::shared_ptr<Node> &root);
     long long getWirelength();
-    std::pair<bool, double> getCost(std::vector<int> &expression, double alpha, double beta, int mode);
+    std::pair<bool, double> getCost(std::vector<int> &expression, double alpha, double beta, int print, int mode);
 
     /*perturb */
-    int getRandomIndex(int size, unsigned int seed);
+    int getRandomIndex(int size, std::mt19937 &rng, int mode);
+    double getRandomNum(std::mt19937 &rng);
     std::vector<int> perturbOpt(std::vector<int> expression, int type);
     void perturb(std::vector<int> expression);
     bool isPolish_Ballot(std::vector<int> &expression);
     //
 
     //
-    // k: constant -> N = kn, P: initial T
-    // void Simulated_Annealing(std::vector<int> &expression, double T_init, double T_end, int k, double ratio_Temp, double ratio_fail);
-    bool Simulated_Annealing(bool prev, double P, double epsilon, double r, int k, double alpha, double beta, int timeLimit);
+    void SA_Find(double P, double epsilon, double r, int k, double alpha, double beta, int timeLimit, double uphill_rate, int time_all);
+    bool Simulated_Annealing(std::vector<int> &E_init, double P, double epsilon, double r, int k, double alpha, double beta, int timeLimit, int modeofCost, double uphill_rate);
+
+    void Remedy(std::vector<int> &E_re);
 
     /*print*/
     void printcheck_all(int type, std::vector<int> *arr);
