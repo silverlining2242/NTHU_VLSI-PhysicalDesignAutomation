@@ -1,0 +1,54 @@
+NumHardBlocks 29
+HardBlock m5 74 171
+HardBlock m6 74 171
+HardBlock m7 74 171
+HardBlock m8 74 171
+HardBlock m9 74 171
+HardBlock m10 74 171
+HardBlock m11 74 171
+HardBlock m12 74 171
+HardBlock m23 111 86
+HardBlock m24 12 331
+HardBlock m25 12 331
+HardBlock m26 111 86
+HardBlock m27 111 86
+HardBlock m28 111 86
+HardBlock m29 24 86
+HardBlock m30 24 86
+HardBlock m31 24 86
+HardBlock m32 24 86
+HardBlock m33 24 86
+HardBlock m34 24 86
+HardBlock m45 111 86
+HardBlock m46 111 86
+HardBlock m47 24 86
+HardBlock m48 111 86
+HardBlock m49 111 86
+HardBlock m50 50 86
+HardBlock m66 122 258
+HardBlock m67 128 300
+HardBlock m68 12 331
+HardBlock m69 12 232
+
+NumSymGroups 4
+SymGroup sg0 4
+SymPair m10 m11
+SymPair m6 m7
+SymPair m9 m12
+SymPair m5 m8
+SymGroup sg1 4
+SymPair m45 m49
+SymPair m48 m46
+SymSelf m47
+SymSelf m66
+SymGroup sg2 6
+SymPair m27 m28
+SymPair m23 m26
+SymPair m31 m32
+SymPair m30 m33
+SymPair m29 m34
+SymPair m24 m25
+SymGroup sg3 3
+SymSelf m67
+SymPair m13 m68
+SymPair m14 m69

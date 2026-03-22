@@ -11,7 +11,7 @@ while [[ "$#" -gt 0 ]]; do
         -3) TESTCASES+=("public3"); shift ;;
         -4) TESTCASES+=("public4"); shift ;;
         -5) TESTCASES+=("public5"); shift ;;
-        -0) TESTCASES=("public1" "public2" "public3" "public4" "public5"); shift ;;
+        -0) TESTCASES=("public1" "public2" "public3" "public4" "public5" ); shift ;;
         -j) RUN_VERIFIER=true; shift ;;
         *) echo "Unknown option: $1"; exit 1 ;;
     esac
@@ -19,7 +19,7 @@ done
 
 # Check if any testcase selected
 if [[ ${#TESTCASES[@]} -eq 0 ]]; then
-    echo "Please specify a testcase using -1, -2, -3, (-4, -5) or -0 for all."
+    echo "Please specify a testcase using -1, -2, -3, -4, -5 or -0 for all."
     exit 1
 fi
 
@@ -32,8 +32,7 @@ for TESTCASE in "${TESTCASES[@]}"; do
     if $RUN_VERIFIER; then
         ../verifier/verify ../testcase/${TESTCASE}.txt ../output/${TESTCASE}.out 
     fi
-
+    
     echo "copy output to ../../HW4_printer/output/"
     cp ../output/${TESTCASE}.out ../../HW4_printer/output/
 done
-

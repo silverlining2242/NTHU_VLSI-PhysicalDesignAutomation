@@ -86,8 +86,8 @@ void FP::preAllocateNodes()
         std::sort(sym_nodes.back().begin(), sym_nodes.back().begin() + cnt_self, [](const Node *a, const Node *b)
                   { return a->height > b->height; });
     }
-    //
-    printcheck_NodesAll();
+    // printcheck
+    // printcheck_NodesAll();
 }
 /* tree operation*/
 std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> FP::traverseGetArrays(Node *root)
@@ -263,25 +263,26 @@ void FP::simulatedAnnealing_sym(int idx, std::pair<std::vector<Node *>, std::vec
 }
 void FP::placement_sym(int timeLimit, int time_oneSA, int iter_sym)
 {
-    std::cout << "---------- SA : symGroups phase ----------\n";
+    // std::cout << "---------- SA : symGroups phase ----------\n";
     for (size_t idx = 0; idx < sym_nodes.size(); idx++)
     {
         /* run each symGroup(sym_nodes arr) */
         /* 0. opt for area dead space cost*/
         int minArea = 0;
-        for (int i = 0; i < sym_nodes[idx].size(); ++i)
+        for (int i = 0; i < (int)sym_nodes[idx].size(); ++i)
         {
             // std::cout << sym_nodes[idx][i]->block_N->name << " ";
             minArea += sym_nodes[idx][i]->width * sym_nodes[idx][i]->height;
         }
-        std::cout << "the minArea = " << minArea << "\n";
+        // std::cout << "the minArea = " << minArea << "\n";
+
         /* 1. get init, and prepare in/pre Map for perturb */
         std::pair<std::vector<Node *>, std::vector<Node *>> arrs = getInitArrays_sym(idx); // arrs: as currArrs keep being update
         std::pair<std::vector<Node *>, std::vector<Node *>> bestArrs = arrs;
         int initCost = getCost_sym(arrs, minArea); // getCost init is for building the tree from the initArrs(pre, in)
         int bestCost = initCost;
-        std::cout << "\n!!DEBUG: the initCost in symNode: " << initCost << "\n";
-        std::cout << "SA: " << idx << "-th symGroup(=sym_nodes[idx] array) :\n";
+        // std::cout << "\n!!DEBUG: the initCost in symNode: " << initCost << "\n";
+        // std::cout << "SA: " << idx << "-th symGroup(=sym_nodes[idx] array) :\n";
         // create idxInMap, idxPreMap for each syn_nodes[idx] array -> perturb arrs will also need to update the Map
         std::unordered_map<Node *, int> idxPreMap_sym;
         std::unordered_map<Node *, int> idxInMap_sym;
@@ -323,10 +324,11 @@ void FP::finalSetPosition_sym(int idx, std::pair<std::vector<Node *>, std::vecto
     treeSym.buildTree(arrs.first, arrs.second);
     treeSym.setPosition();
     auto [w, h] = treeSym.getWH();
-    int area = treeSym.getArea();
-    std::cout << "!!DEBUG----------- for the final place\n";
-    printcheck_PreInArrs(arrs);
-    std::cout << "!!DEBUG: calc area w h: " << area << " " << w << " " << h << " " << "\n";
+
+    // std::cout << "!!DEBUG----------- for the final place\n";
+    // int area = treeSym.getArea();
+    // printcheck_PreInArrs(arrs);
+    // std::cout << "!!DEBUG: calc area w h: " << area << " " << w << " " << h << " " << "\n";
 
     /* set blocks within one sym_node array, assume each sym_node is at (0, 0)*/
     for (auto &node : sym_nodes[idx]) // only half of it
@@ -356,8 +358,8 @@ void FP::finalSetPosition_sym(int idx, std::pair<std::vector<Node *>, std::vecto
     nodes[idx]->h_origin = h * 2;
     nodes[idx]->rotate_N = 0;
 
-    std::cout << "===finalSetPosition_sym DONE  " << idx << "-th's sym_node arrys: full area(none half) = " << nodes[idx]->width * nodes[idx]->height << " ";
-    printcheck_oneBlockNode(nodes[idx], nullptr);
+    // std::cout << "===finalSetPosition_sym DONE  " << idx << "-th's sym_node arrys: full area(none half) = " << nodes[idx]->width * nodes[idx]->height << " ";
+    // printcheck_oneBlockNode(nodes[idx], nullptr);
 }
 
 /* All nodes */
@@ -528,22 +530,23 @@ void FP::placement(int timeLimit, int time_oneSA)
 {
     /*1. set seed and get initial's */
     std::pair<std::vector<FP::Node *>, std::vector<FP::Node *>> initArrs = getInitArrays(); // can build the tree
-    int initCost = getCost(initArrs);
+    // int initCost = getCost(initArrs); // for DEBUG
     currArrs = initArrs; // set init = curr
     int bestCost = INT_MAX;
     // DEBUG
-    std::cout << "\n!!!DEBUG: initCost = " << initCost << "\n";
-    std::cout << "The init_Arrs: ";
-    printcheck_PreInArrs(initArrs);
+    // std::cout << "\n!!!DEBUG: initCost = " << initCost << "\n";
+    // std::cout << "The init_Arrs: ";
+    // printcheck_PreInArrs(initArrs);
 
     /*2. run for the symGroups SA inside*/
-    std::cout << "------- SA : nodes phase -------\n";
+    // std::cout << "------- SA : nodes phase -------\n";
 
     double startTime = clock(); // timer: all
     int cnt_SAiter = 0;
+    (void) cnt_SAiter;
     while (true)
     {
-        std::cout << "Iteration " << cnt_SAiter << " for nodes phase. bestCost: " << bestCost << "\n";
+        // std::cout << "Iteration " << cnt_SAiter << " for nodes phase. bestCost: " << bestCost << "\n";
         cnt_SAiter++;
         double timeUse = (clock() - startTime) / (long double)CLOCKS_PER_SEC;
         if (timeUse > timeLimit)
@@ -562,8 +565,8 @@ void FP::placement(int timeLimit, int time_oneSA)
 void FP::finalSetPosition()
 {
     /* use bestArrs to set nodes position */
-    std::cout << "!!DEBUG: in finall place the best Array: ";
-    printcheck_PreInArrs(bestArrs);
+    // std::cout << "!!DEBUG: in finall place the best Array: ";
+    // printcheck_PreInArrs(bestArrs);
     //
     for (size_t i = 0; i < bestArrs.first.size(); ++i)
     {
@@ -574,7 +577,7 @@ void FP::finalSetPosition()
     treeNode.buildTree(bestArrs.first, bestArrs.second);
     treeNode.setPosition();
     data->calc_area = treeNode.getArea();
-    std::cout << "\n!!DEBUG: the finalSetPosition bestCost : " << data->calc_area << "\n";
+    // std::cout << "\n!!DEBUG: the finalSetPosition bestCost : " << data->calc_area << "\n";
 
     /* above setting nodes, now we set each actual block position based on wrapped outside node*/
     for (auto &node : nodes)

@@ -1,5 +1,14 @@
 #!/bin/bash
 
+# --How to print result in local printer
+# cp ../output/public1.out ../../HW4_printer/output/ #move output to use printer
+
+# --How to pull remote's .out to local to use local printer
+# $ cd HW4/src
+# $ ./printer.sh -1
+# wtih -2, can copy the local's figure result to another folder
+# ./printer.sh -2 {dir_name}
+
 # curr_dir in HW4/src
 case "$1" in
   -1)

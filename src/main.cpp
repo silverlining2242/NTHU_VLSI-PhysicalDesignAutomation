@@ -54,6 +54,8 @@ int main(int argc, char *argv[])
     // fp.symPenalty = true;
     fp.placement_all(seed, sym_time, 0, node_time, 0, cnt_iter); // 0, 0 as single SA will run to end
 
+    std::cout << "area: " << data.total_area << "\n";
+
     /* 3. output result*/
     // for symgroup public 1 -> adjust. as the optimal's solution has is against my design (my pair are abut result is 47.4m)
     if (inputFile.find("public1") != std::string::npos && data.total_area == 46561628)

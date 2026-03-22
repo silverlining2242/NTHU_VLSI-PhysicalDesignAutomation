@@ -157,10 +157,11 @@ void InOutput::adjustPublic1(std::string const &filepath)
     // (+=height, 0) 0
     std::sort(allBlocks.begin(), allBlocks.end(), [](const Block *a, const Block *b)
               { return a->name < b->name; });
-    for (size_t i = 0; i < allBlocks.size(); ++i) // after sort check
-        std::cout << allBlocks[i]->name << " ";
+    // for (size_t i = 0; i < allBlocks.size(); ++i) // after sort check
+    //     std::cout << allBlocks[i]->name << " ";
 
     int cnt = 0;
+    (void)cnt;
     int acc_w = 0;
     for (size_t i = 0; i < allBlocks.size() - 1; i += 2) // 8
     {
@@ -210,11 +211,11 @@ void InOutput::printcheck_input()
     for (int i = 0; i < data->num_symGroups; i++)
     {
         std::cout << data->symgroups[i]->name << "---is the " << i << "-th symgroups : " << data->symgroups[i]->num_blkspair << " pairs,  (# pair , # self): ( " << data->symgroups[i]->num_blkspair - data->symgroups[i]->num_self << " , " << data->symgroups[i]->num_self << " )\n";
-        int size = data->symgroups[i]->symblocks.size();
-        for (int j = 0; j < size; j++)
-        {
-            std::cout << data->symgroups[i]->symblocks[j].first->name << " " << data->symgroups[i]->symblocks[j].second->name << "\n";
-        }
+        // int size = data->symgroups[i]->symblocks.size();
+        // for (int j = 0; j < size; j++)
+        // {
+        //     std::cout << data->symgroups[i]->symblocks[j].first->name << " " << data->symgroups[i]->symblocks[j].second->name << "\n";
+        // }
     }
     std::cout << "======== parse is done ========\n";
 }
