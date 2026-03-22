@@ -1,30 +1,35 @@
 #pragma once
-#include "../db/Block.hpp"
-#include <memory> // for shared_ptr
+#include <memory>
+#include <string>
+#include <vector>
+#include "Block.hpp"
 
-/*for create tree structure
-leaf: is block , internal nodes: H/V
-*/
 class Node
 {
 public:
-    int type;
-    Block *node_block;
-    // int w_Node, h_Node;
-    // Node *left, *right, *parent;
-    std::shared_ptr<Node> left;
-    std::shared_ptr<Node> right;
-    Node * parent = nullptr; //raw pointer to avoid cyclic ownership
+    using ptr = std::shared_ptr<Node>;
 
-    class Choice // area Choices
+    struct Choice
     {
-    public:
-        int w_Node, h_Node, fromL_id, fromR_id;
-        Choice(int w_Node, int h_Node, int fromL_id, int fromR_id) : w_Node(w_Node), h_Node(h_Node), fromL_id(fromL_id), fromR_id(fromR_id) {}
+        int width, height, leftChoice, rightChoice;
+
+        Choice();
+        Choice(int width_, int height_, int leftChoice_, int rightChoice_);
     };
 
-    std::vector<Choice> areaChoices;
-    std::vector<int> valid_Choices_id;
-    Node(int type, Block *block);
-    void updateNodeChoices();
+    enum Type
+    {
+        HORIZONTAL_CUT = -2,
+        VERTICAL_CUT = -1,
+        HARDBLOCK = 0
+    };
+
+    int type;
+    Block *block;
+    Node *lchild, *rchild;
+    std::vector<Choice> choices;
+
+    Node();
+    Node(int type_, Block *block_ = nullptr);
+    void updateChoice();
 };

@@ -1,17 +1,17 @@
 #pragma once
+#include <memory>
 #include <vector>
-#include <string>
+#include "Block.hpp"
 
-class Block;
 class Net
 {
 public:
+    // using ptr = std::shared_ptr<Net>;
     std::string name;
-    int numPins; // numBlocks + numPads
+    int numPins = 0;
+    std::vector<Pin *> pins;
 
-    std::vector<Block *> blocks; // blocks + pad (use same structure)
-
-    //
-    Net() = default;
-    Net(const std::string &name, const int numPins) : name(name), numPins(numPins) {};
+    // Net() {};
+    Net(const std::string &name_, int numPins_) : name(name_), numPins(numPins_) {}
+    int wirelength() const;
 };

@@ -1,43 +1,34 @@
 #pragma once
+#include <memory>
+#include <string>
+#include <vector>
 #include "../db/Block.hpp"
 #include "../db/Net.hpp"
-#include <vector>
-#include <unordered_map>
 
-class Data
+class Input
 {
 public:
-    std::vector<Block *> blocks;
-    std::vector<Block *> pads;
+    std::vector<Block *> blocks; // = vector<Block *> blocks;
+    std::vector<Pin *> fixedPins;
     std::vector<Net *> nets;
-
     double deadRatio;
-    int num_blocks;
-    int num_pads;
-    int num_nets;
-    // calc:
+    //
+    int num_blocks = 0;
+    int num_pads = 0;
+    int num_nets = 0;
     long long total_area;
-    long long len_area;
-    long long total_wirelen;
+    int len_area = 0;
+    // result:
+    int WL_final = 0;
 
-    // key:blk name  value: a pointer to a Block object, **for Net storing cell
-    // std::unordered_map<std::string, Block *> blockMap;
-    // void parseInputFile(const std::string &filename);
-    // void freeInputMapHash();
-
-    Data(double deadRatio)
+    Input(double deadRatio) : deadRatio(deadRatio) {}
+    ~Input()
     {
-        this->deadRatio = deadRatio;
-        total_area = len_area = total_wirelen = 0;
-    }
-    ~Data()
-    {
-        for (auto b : blocks)
-            delete b;
-        for (auto p : pads)
-            delete p;
-        for (auto n : nets)
-            delete n;
+        for (auto block : blocks)
+            delete block;
+        for (auto pin : fixedPins)
+            delete pin;
+        for (auto net : nets)
+            delete net;
     }
 };
-

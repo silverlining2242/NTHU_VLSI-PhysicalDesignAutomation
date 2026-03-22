@@ -1,120 +1,16 @@
 #include "Solver.hpp"
-#include "../db/Block.hpp"
-#include "../db/Node.hpp"
-#include "../timer.hpp"
-#include <vector>
 #include <algorithm>
-#include <climits>
-#include <random>
-#include <chrono>
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <stack>
+#include <limits>
 #include <cassert>
 #include <memory>
-// #define PRINT
+#include <random>
 
-// expression is the idx numbr for data->blocks
-std::vector<int> Solver::getInitialExpression()
-{
-    // all wider switch to taller block, and sort by height
-    for (auto &block : data->blocks)
-    {
-        if (block->w > block->h)
-            block->rotateBlock();
-    }
-    std::sort(data->blocks.begin(), data->blocks.end(), [](Block *a, Block *b)
-              { return a->h_curr > b->h_curr; });
+// Mine:
 
-    // use grid to place all blocks' relative position
-    std::vector<std::vector<int>> grid;
-    grid.emplace_back();
-    int accuRowWidth = 0;
-    for (size_t i = 0; i < data->blocks.size(); i++)
-    {
-
-        if (accuRowWidth + data->blocks[i]->w_curr > data->len_area)
-        {
-            // std::cout << accuRowWidth << ' ' << data->len_area << " len_area\n";
-            grid.emplace_back();
-            accuRowWidth = 0;
-        }
-        grid.back().emplace_back(i);
-        accuRowWidth += data->blocks[i]->w_curr;
-    }
-    // create expression
-    std::vector<int> expression;
-    expression.reserve(data->blocks.size() * 2 - 1);
-
-    for (size_t r = 0; r < grid.size(); r++)
-    {
-        for (size_t c = 0; c < grid[r].size(); c++)
-        {
-            expression.emplace_back(grid[r][c]);
-            if (c >= 1)
-                expression.emplace_back(Type::V_CUT); // -1: VERTICAL CUT
-        }
-        if (r >= 1)
-            expression.emplace_back(Type::H_CUT); // -2: HOROZONTAL CUT
-    }
-#ifdef PRINT
-    std::cout << "intial expression:\n";
-    printcheck_all(1, &expression);
-#endif
-
-    return expression;
-}
-
-std::shared_ptr<Node> Solver::buildTreePostfix(std::vector<int> &expression)
-{
-    std::stack<std::shared_ptr<Node>> st; // =stack<Node *>st;
-    for (auto &id : expression)
-    {
-        if (id < 0) // H or V
-        {
-            // Node *opNode = new Node(id, nullptr);
-            auto opNode = std::make_shared<Node>(id, nullptr);
-            opNode->right = st.top();
-            st.pop();
-            opNode->right->parent = opNode.get(); // set parent
-
-            opNode->left = st.top();
-            st.pop();
-            opNode->left->parent = opNode.get(); // set parent
-
-            opNode->updateNodeChoices(); //** get all possible choices of area
-            // std::cout << opNode->areaChoices.size() << " check each node choices #\n";
-            st.push(opNode);
-        }
-        else
-        {
-            // Node *blockNode = new Node(Type::BLOCK, data->blocks[id]);
-            auto blockNode = std::make_shared<Node>(Type::BLOCK, data->blocks[id]);
-            // new create will also have insert 2 blocks to areaChoices
-            st.push(blockNode);
-        }
-    }
-
-    return st.top(); // root of the tree = stack top
-}
-
-void Solver::setPosition(const std::shared_ptr<Node> &node, size_t choice_id, int x, int y)
-{
-    // change Node *node-> shared_ptr<Node> & node
-    Node::Choice &choice = node->areaChoices[choice_id];
-    //
-    if (node->type == Type::BLOCK)
-    {
-        node->node_block->updateBlock(choice.w_Node, choice.h_Node, x, y);
-        return;
-    }
-    //
-    setPosition(node->left, choice.fromL_id, x, y);
-    if (node->type == Type::V_CUT)
-        x += node->left->areaChoices[choice.fromL_id].w_Node;
-    else
-        y += node->left->areaChoices[choice.fromL_id].h_Node;
-    setPosition(node->right, choice.fromR_id, x, y);
-}
-
-/*perturb*/
 int Solver::getRandomIndex(int size, std::mt19937 &rng, int mode)
 {
     assert(size > 0 && "getRandomIndex: size must be > 0 to generate [0, size-1]"); // if size > 0 is false
@@ -146,11 +42,47 @@ double Solver::getRandomNum(std::mt19937 &rng)
     return val;
 }
 
-std::vector<int> Solver::perturbOpt(std::vector<int> expression, int type)
+bool Solver::isPolish_Ballot(std::vector<int> &expression)
+{
+    // std::cerr << "checking isPolish_Ballot on swapped expression...\n";
+    int cnt_num = 0, cnt_opt = 0;
+    bool isPolish = true;
+    bool isBallot = true;
+    assert(!expression.empty() && "isPolish_Ballot failed");
+    for (size_t i = 0; i < expression.size() - 1; ++i)
+    {
+        // check Polish(no consecutive opt)
+        if (expression[i] < 0) // H and V separate
+        {
+            cnt_opt++;
+            if (expression[i] == expression[i + 1])
+            {
+                isPolish = false;
+                break;
+            }
+        }
+        else
+            cnt_num++;
+        // check Ballot
+        if (cnt_num <= cnt_opt)
+        {
+            isBallot = false;
+            break;
+        }
+    }
+    if (expression[expression.size() - 1] < 0) // last element
+        cnt_opt++;
+    else
+        cnt_num++;
+    if (cnt_num <= cnt_opt) //**must <=!!!
+    {
+        isBallot = false;
+    }
+    return (isPolish && isBallot);
+}
+std::vector<int> Solver::perturb_mine(std::vector<int> expression, int type)
 {
     int len = expression.size();
-    int seed = 0;
-
     std::vector<int> opt_ids;
     std::vector<int> num_ids;
     for (size_t i = 0; i < expression.size(); ++i) // Time: O(n), where n <=300
@@ -160,7 +92,8 @@ std::vector<int> Solver::perturbOpt(std::vector<int> expression, int type)
         else
             num_ids.push_back(i);
     }
-    if (type == 3) // M4: random Num swap
+    //
+    if (type == 0) // M4: random Num swap
     {
         int rnd = 0;
         int rnd_2 = 0;
@@ -239,455 +172,363 @@ std::vector<int> Solver::perturbOpt(std::vector<int> expression, int type)
             }
         }
     }
-    // printcheck_all(2, &expression);
     return expression;
 }
 
-bool Solver::isPolish_Ballot(std::vector<int> &expression)
+// Makeup:
+std::vector<int> Solver::getInitialExpression() const
 {
-    // std::cerr << "checking isPolish_Ballot on swapped expression...\n";
-    int cnt_num = 0, cnt_opt = 0;
-    bool isPolish = true;
-    bool isBallot = true;
-    assert(!expression.empty() && "isPolish_Ballot failed");
-    for (size_t i = 0; i < expression.size() - 1; ++i)
+    for (auto &block : input->blocks)
     {
-        // check Polish(no consecutive opt)
-        if (expression[i] < 0) // H and V separate
+        if (block->width < block->height)
+            block->update(block->height, block->width, 0, 0);
+    }
+    std::sort(input->blocks.begin(), input->blocks.end(), [](const Block *a, const Block *b)
+              { return a->currWidth() > b->currWidth(); });
+    // **use blocks array index for expression, so not changing the order of the input->blocks after sort
+
+    std::vector<std::vector<int>> grid;
+    grid.emplace_back();
+    int rowWidth = 0;
+    for (size_t i = 0; i < input->blocks.size(); ++i)
+    {
+        if (rowWidth > outline)
         {
-            cnt_opt++;
-            if (expression[i] == expression[i + 1])
+            grid.emplace_back();
+            rowWidth = 0;
+        }
+        grid.back().emplace_back(i);
+        rowWidth += input->blocks[i]->currWidth();
+    }
+
+    std::vector<int> expression;
+    expression.reserve(input->blocks.size() * 2 - 1);
+    for (size_t r = 0; r < grid.size(); ++r)
+    {
+        for (size_t c = 0; c < grid[r].size(); ++c)
+        {
+            expression.emplace_back(grid[r][c]);
+            if (c >= 1)
+                expression.emplace_back(Node::VERTICAL_CUT);
+        }
+        if (r >= 1)
+            expression.emplace_back(Node::HORIZONTAL_CUT);
+    }
+    return expression;
+}
+
+bool Solver::isCut(int id) const
+{
+    return id < Node::HARDBLOCK;
+}
+
+bool Solver::isSkewed(const std::vector<int> &expression, size_t idx) const
+{
+    if (isCut(expression[idx]))
+    {
+        if (idx + 2 < expression.size() && expression[idx] == expression[idx + 2])
+            return false;
+    }
+    else if (isCut(expression[idx + 1]))
+    {
+        if (idx > 0 && expression[idx - 1] == expression[idx + 1])
+            return false;
+    }
+    return true;
+}
+
+bool Solver::isBallot(const std::vector<int> &expression, size_t idx) const
+{
+    if (isCut(expression[idx + 1]))
+    {
+        size_t cutCnt = 1;
+        for (size_t i = 0; i < idx + 1; ++i)
+            if (isCut(expression[i]))
+                ++cutCnt;
+        if (2 * cutCnt >= idx + 1)
+            return false;
+    }
+    return true;
+}
+
+std::vector<int> Solver::perturb(std::vector<int> expression, int type) const
+{
+    if (type == 0)
+    {
+        std::vector<size_t> indices;
+        for (size_t i = 0; i < expression.size(); ++i)
+            if (!isCut(expression[i]))
+                indices.emplace_back(i);
+
+        size_t r1 = rand() % indices.size();
+        size_t r2 = rand() % indices.size();
+        while (r1 == r2)
+            r2 = rand() % indices.size();
+        std::swap(expression[indices[r1]], expression[indices[r2]]);
+    }
+    else if (type == 1)
+    {
+        std::vector<size_t> indices;
+        for (size_t i = 1; i < expression.size(); ++i)
+            if (!isCut(expression[i - 1]) && isCut(expression[i]))
+                indices.emplace_back(i);
+
+        size_t r = rand() % indices.size();
+        for (size_t i = indices[r]; i < expression.size(); ++i)
+        {
+            if (!isCut(expression[i]))
+                break;
+            expression[i] = (expression[i] == Node::HORIZONTAL_CUT) ? Node::VERTICAL_CUT : Node::HORIZONTAL_CUT;
+        }
+    }
+    else if (type == 2)
+    {
+        std::vector<size_t> indices;
+        for (size_t i = 0; i + 1 < expression.size(); ++i)
+            if ((!isCut(expression[i]) && isCut(expression[i + 1])) ||
+                (isCut(expression[i]) && !isCut(expression[i + 1])))
+                indices.emplace_back(i);
+
+        while (!indices.empty())
+        {
+            size_t r = rand() % indices.size();
+            if (isSkewed(expression, indices[r]) && isBallot(expression, indices[r]))
             {
-                isPolish = false;
+                std::swap(expression[indices[r]], expression[indices[r] + 1]);
+                break;
+            }
+            else
+            {
+                std::swap(indices[r], indices.back());
+                indices.pop_back();
+            }
+        }
+    }
+    return expression;
+}
+
+Node *Solver::buildTreePostfix(const std::vector<int> &expression)
+{
+    size_t cutIdx = 0;
+    std::stack<Node *> nodeStack;
+    for (int id : expression)
+    {
+        if (!isCut(id))
+        {
+            nodeStack.emplace(blockNodes[id].get());
+        }
+        else
+        {
+            Node::ptr &cutNode = cutNodes[cutIdx++];
+            cutNode->type = id;
+            cutNode->rchild = nodeStack.top();
+            nodeStack.pop();
+            cutNode->lchild = nodeStack.top();
+            nodeStack.pop();
+            cutNode->updateChoice();
+            nodeStack.emplace(cutNode.get());
+        }
+    }
+    return nodeStack.top();
+}
+
+void Solver::setPosition(Node *node, size_t choice_id, int x, int y)
+{
+    const Node::Choice &record = node->choices[choice_id];
+    if (node->type == Node::HARDBLOCK)
+    {
+        node->block->update(record.width, record.height, x, y);
+    }
+    else
+    {
+        setPosition(node->lchild, record.leftChoice, x, y);
+        if (node->type == Node::HORIZONTAL_CUT)
+            y += node->lchild->choices[record.leftChoice].height;
+        else
+            x += node->lchild->choices[record.leftChoice].width;
+        setPosition(node->rchild, record.rightChoice, x, y);
+    }
+}
+
+std::pair<bool, int> Solver::getCost(const std::vector<int> &expression, bool withWirelength)
+{
+    Node *root = buildTreePostfix(expression);
+    int minAreaCost = std::numeric_limits<int>::max();
+    size_t choice_id = 0;
+    for (size_t i = 0; i < root->choices.size(); ++i)
+    {
+        int areaCost = 0;
+        Node::Choice &record = root->choices[i];
+        if (record.width > outline && record.height > outline)
+            areaCost = record.width * record.height - outline * outline;
+        else if (record.width > outline)
+            areaCost = (record.width - outline) * outline;
+        else if (record.height > outline)
+            areaCost = outline * (record.height - outline);
+
+        if (minAreaCost > areaCost)
+        {
+            minAreaCost = areaCost;
+            choice_id = i;
+        }
+    }
+
+    int wirelength = 0;
+    if (withWirelength)
+    {
+        setPosition(root, choice_id, 0, 0);
+        for (const auto &net : input->nets)
+            wirelength += net->wirelength();
+    }
+    return {minAreaCost == 0, minAreaCost * 10 + wirelength};
+}
+
+int Solver::getWirelength(const std::vector<int> &expression)
+{
+    Node *root = buildTreePostfix(expression);
+    size_t choice_id = 0;
+    for (size_t i = 0; i < root->choices.size(); ++i)
+    {
+        const Node::Choice &record = root->choices[i];
+        if (record.width <= outline && record.height <= outline)
+        {
+            choice_id = i;
+            break;
+        }
+    }
+
+    setPosition(root, choice_id, 0, 0);
+    int wirelength = 0;
+    for (const auto &net : input->nets)
+        wirelength += net->wirelength();
+    return wirelength;
+}
+
+// refer to the pseudo-code of the class lecture
+std::pair<std::vector<int>, int> Solver::simulatedAnnealing(std::vector<int> expression, bool withWirelength, double T_init, double epsilon, double r, int k, double maxRejectRatio)
+{
+    int cost = getCost(expression, withWirelength).second;
+    std::vector<int> bestExpression = expression;
+    int bestCost = cost;
+    if (bestCost == 0)
+        return {bestExpression, bestCost};
+
+    double T = T_init;
+    int MT = 0, uphill = 0, reject = 0;
+    int N = k * input->blocks.size();
+    do
+    {
+        MT = uphill = reject = 0;
+        do
+        {
+            if (timer.overTime())
+                return {bestExpression, bestCost};
+
+            int type = (withWirelength) ? 0 : rand() % 3;
+            std::vector<int> newExpression = perturb(expression, type);
+
+            ++MT;
+            auto [inOutline, newCost] = getCost(newExpression, withWirelength);
+            if (withWirelength && !inOutline)
+            {
+                ++reject;
+                continue;
+            }
+
+            int deltaCost = newCost - cost;
+            if (deltaCost < 0 || static_cast<double>(rand()) / RAND_MAX < exp(-deltaCost / T))
+            {
+                if (deltaCost > 0)
+                    ++uphill;
+
+                expression = newExpression;
+                cost = newCost;
+                if (cost < bestCost)
+                {
+                    bestExpression = expression;
+                    bestCost = cost;
+                    if (bestCost == 0)
+                        return {bestExpression, bestCost};
+                }
+            }
+            else
+            {
+                ++reject;
+            }
+        } while (uphill <= N && MT <= 2 * N);
+        T *= r;
+    } while (static_cast<double>(reject) / MT <= maxRejectRatio && T >= epsilon);
+    return {bestExpression, bestCost};
+}
+
+Solver::Solver(Input *input, Timer &timer) : input(input), timer(timer)
+{
+    int totalArea = 0;
+    // * critical opt: create the node in advance and renew instead of new each in buildtree
+    for (size_t i = 0; i < input->blocks.size(); ++i)
+    {
+        const auto &block = input->blocks[i];
+        blockNodes.emplace_back(new Node(Node::HARDBLOCK, block));
+        totalArea += block->width * block->height;
+    }
+    for (size_t i = 1; i < input->blocks.size(); ++i)
+        cutNodes.emplace_back(new Node(Node::HORIZONTAL_CUT));
+
+    // outline = input->len_area;
+    outline = sqrt(totalArea * (1 + input->deadRatio));
+}
+
+void Solver::floorPlanning(int timeforWL)
+{
+    // can set the random seed for different testcases
+    int seed = 5487;
+    srand(seed);
+
+    std::vector<int> expression = getInitialExpression();
+    int cost = getCost(expression, false).second;
+    std::cout << "---------- SA FOR AREA ----------\n";
+    int iter = 0;
+    while (cost != 0 && !timer.overTime())
+    {
+        std::tie(expression, cost) = simulatedAnnealing(expression, false, 1000, 0.1, 0.9, 10, 1);
+        printf("Iteration %2d - area cost: %d\n", ++iter, cost);
+    }
+
+    if (cost != 0)
+    {
+        std::cout << "No feasible solution is found!\n";
+        return;
+    }
+    else
+    {
+        int wirelength = getWirelength(expression);
+        std::cout << "A feasible solution is found!\n"
+                  << "Wirelength: " << wirelength << "\n"
+                  << "\n";
+
+        std::cout << "------- SA FOR WIRELENGTH -------\n";
+        double start_time = clock(); // timer: all
+        int cnt_WL = 0;
+        (void)cnt_WL;
+        while (true)
+        {
+            // std::cout << "Iteration " << cnt_WL << " to minimize WL\n";
+            cnt_WL++;
+            std::tie(expression, cost) = simulatedAnnealing(expression, true, 1000, 1, 0.95, 5, 1);
+            double curTime = (clock() - start_time) / (long double)CLOCKS_PER_SEC;
+            if (curTime > timeforWL)
+            {
+                std::cout << "time up for WL !!\n";
                 break;
             }
         }
-        else
-            cnt_num++;
-        // check Ballot
-        if (cnt_num <= cnt_opt)
-        {
-            isBallot = false;
-            break;
-        }
+        // get final WL
+        wirelength = getWirelength(expression);
+        std::cout << "A minimum wirelength solution is found!\n"
+                  << "Wirelength: " << wirelength << "\n"
+                  << "\n";
+
+        // updat WL
+        input->WL_final = wirelength;
     }
-    if (expression[expression.size() - 1] < 0) // last element
-        cnt_opt++;
-    else
-        cnt_num++;
-    if (cnt_num <= cnt_opt) //**must <=!!!
-    {
-        isBallot = false;
-    }
-    return (isPolish && isBallot);
-}
-
-/**/
-
-int Solver::getChoiceIdex(const std::shared_ptr<Node> &root) // also get the minArea
-{
-    long long minArea = LLONG_MAX;
-    int choice_id = -1;
-
-    for (size_t i = 0; i < root->areaChoices.size(); ++i)
-    {
-        int w = (root->areaChoices[i].w_Node - data->len_area) ? root->areaChoices[i].w_Node : data->len_area;
-        int h = (root->areaChoices[i].h_Node - data->len_area) ? root->areaChoices[i].h_Node : data->len_area;
-        long long calc = w * h;
-        // int w = root->areaChoices[i].w_Node - data->len_area;
-        // int h = root->areaChoices[i].h_Node - data->len_area;
-        // long long calc = w + h;
-        if (w <= data->len_area && h <= data->len_area)
-            root->valid_Choices_id.push_back(i);
-
-        if (calc < minArea)
-        {
-            minArea = calc;
-            choice_id = int(i);
-        }
-    }
-    // std::cout << "getChoiceIdex final minArea, choice_id: " << minArea << ' ' << choice_id << "\n";
-    if (root->areaChoices[0].w_Node > data->len_area || root->areaChoices[0].h_Node > data->len_area)
-    {
-        auto it = std::find(root->valid_Choices_id.begin(), root->valid_Choices_id.end(), choice_id);
-        if (it != root->valid_Choices_id.end())
-            root->valid_Choices_id.erase(it);
-    }
-    std::swap(root->areaChoices[choice_id], root->areaChoices[0]);
-
-    return 0;
-}
-std::pair<bool, double> Solver::getCost(std::vector<int> &expression, double alpha, double beta, int print, int mode) // and update Data
-{
-    // build tree and calc each node's area choices
-    std::shared_ptr<Node> root = buildTreePostfix(expression); // = Node *root = ...
-    int choice_id = getChoiceIdex(root);
-    // Area:
-    data->total_area = root->areaChoices[choice_id].h_Node * root->areaChoices[choice_id].w_Node;
-    double minArea = double(data->total_area);
-    // WL:
-    setPosition(root, choice_id, 0, 0);
-    double wireLength = double(getWirelength());
-    data->total_wirelen = wireLength; // **update the output here!!
-
-    bool AreaFit = false;
-    if (root->areaChoices[choice_id].w_Node <= data->len_area && root->areaChoices[choice_id].h_Node <= data->len_area)
-        AreaFit = true;
-    // Cost
-    if (AreaFit && mode != 2)
-    {
-        alpha = 0;
-        // beta = 1.5;
-    }
-    if (!AreaFit && mode == 1)
-    {
-        int overflowW = std::max(0, root->areaChoices[choice_id].w_Node - int(data->len_area));
-        int overflowH = std::max(0, root->areaChoices[choice_id].h_Node - int(data->len_area));
-        minArea = (1 + 10.0 * (overflowW + overflowH) / data->len_area) * root->areaChoices[choice_id].w_Node * root->areaChoices[choice_id].h_Node;
-    }
-    // print check
-    // if (print == 1)
-    //     std::cout << root->areaChoices[choice_id].w_Node << ' ' << root->areaChoices[choice_id].h_Node << "\n";
-    // printcheck_BlkOverlap();
-    //
-    return {AreaFit, alpha * minArea + beta * wireLength};
-}
-void Solver::Remedy(std::vector<int> &E_re)
-{
-    unsigned int seed = 66888; // 12345
-    std::mt19937 rng(seed);
-    double WL_min = LLONG_MAX;
-    std::vector<int> Best_re;
-    int perturb_num = 5;
-    double start_time = clock();
-    while (true)
-    {
-        int type = getRandomIndex(4, rng, 1); // maybe new mode 2
-        std::vector<int> NE = E_re;
-        for (int i = 0; i < perturb_num; ++i)
-        {
-            NE = perturbOpt(NE, 3); // type 3 (M4)
-        }
-        std::shared_ptr<Node> root = buildTreePostfix(NE); // = Node *root = ...
-        // int choice_id = getChoiceIdex(root); // no need,
-        int size = root->valid_Choices_id.size();
-        std::cout << "the root has " << size << "of valid choices\n";
-        if (size == 0)
-            continue;
-
-        for (int i = 0; i < size; i++)
-        {
-            setPosition(root, root->valid_Choices_id[i], 0, 0);
-            double WL = double(getWirelength());
-            if (WL < WL_min)
-            {
-                WL_min = WL;
-                Best_re = NE;
-            }
-        }
-        double curTime = (clock() - start_time) / (long double)CLOCKS_PER_SEC;
-        if (curTime > 120)
-        {
-            std::cout << "force break of remedy!!\n";
-            break;
-        }
-    }
-    std::pair<bool, double> final = getCost(Best_re, 1, 1, 1, 2);
-}
-void Solver::SA_Find(double P, double epsilon, double r, int k, double alpha, double beta, int timeLimit, double uphill_rate, int time_all)
-{
-    std::vector<int> E_init = getInitialExpression(); // initial solution
-    
-    bool validArea = false;
-    int modeOfCost = 1;
-    this->total_time = time_all;
-    // while(!validArea){ //TODO: wrap anther round of SA fail
-    validArea = Simulated_Annealing(E_init, P, epsilon, r, k, alpha, beta, timeLimit, modeOfCost, uphill_rate);
-    
-    std::vector<int> E_re = E_init;
-    // remedy
-    if (!validArea)
-    {
-        Remedy(E_re);
-        std::pair<bool, double> final = getCost(E_re, alpha, beta, 1, 0);
-        printcheck_all(1, &E_re);
-    }
-
-}
-bool Solver::Simulated_Annealing(std::vector<int> &E_init, double P, double epsilon, double r, int k, double alpha, double beta, int timeLimit, int modeofCost, double uphill_rate)
-{
-    /*get init Expression and init_Cost -> in SA_Find*/
-    // std::vector<int> E = getInitialExpression(); // initial solution
-    std::vector<int> E = E_init;
-    if (!isPolish_Ballot(E))
-        assert(false && "E is not valid\n");
-    std::vector<int> IE = E;
-    double cost_E = getCost(E, alpha, beta, 0, 0).second;
-    double cost_IE = cost_E;
-    std::vector<int> Best = E; // record best
-    double cost_Best = cost_E;
-    double uphill_rate_init = uphill_rate;
-    //
-    std::vector<int> Best_valid = E;
-    double cost_Bestvalid = cost_E;
-
-    /*parameter setting - outside iteration */
-    double avg_delta = 1000;
-    double T = -avg_delta / std::log(P);
-    double T_init = T;
-    int N = k * E.size(); // # for per temperature
-    /*parameter setting - inside iteration */
-    // double uphill_rate = 1e-; // std::exp(-deltaCost / T)
-    double dist_rate = 0.5;
-    double rejRate_bench = 0.4;
-
-    /*print check*/
-    // std::cout << "init expression :\n";
-    // printcheck_all(1, &IE);
-    // std::cout << "initial cost: " << cost_E << "\n";
-    // std::cout << "T / P / ln P/ avg_delta is  " << T << ' ' << P << ' ' << std::log(P) << ' ' << avg_delta << "\n";
-
-    int m1 = 0, m2 = 0, m3 = 0, m4 = 0;
-    int m1_ok = 0, m2_ok = 0, m3_ok = 0, m4_ok = 0;
-
-    /*random set*/
-    unsigned int seed = 66888; // 12345
-    std::mt19937 rng(seed);
-    /*timer */
-    double start_time = clock(); // timer: all
-
-    int count_Iter = 0;
-    //
-    bool validArea = false;
-    while (true)
-    {
-        count_Iter++;
-        bool outOfTime = false;
-        Timer timer(timeLimit);
-        int MT = 0, uphill = 0, reject = 0;
-        T = T_init;
-        uphill_rate = uphill_rate_init;
-        do // many Temp
-        {
-            MT = uphill = reject = 0;
-            do // each Temp
-            {
-                int mode = (T < dist_rate * T_init) ? 1 : 0;
-                int type = 0;
-                if ((double)reject / MT > rejRate_bench)
-                    type = getRandomIndex(4, rng, mode);
-                else
-                    type = getRandomIndex(3, rng, mode);
-                std::vector<int> NE = perturbOpt(E, type);
-                if (type == 0)
-                    m1++;
-                else if (type == 1)
-                    m2++;
-                else if (type == 2)
-                    m3++;
-                else if (type == 3)
-                    m4++;
-                //
-                double cost_NE = getCost(NE, alpha, beta, 0, modeofCost).second;
-                double deltaCost = cost_NE - cost_E;
-                MT++;
-                bool accept = false;
-
-                if (deltaCost <= 0)
-                    accept = true;
-                // escape local minima
-                else if (getRandomNum(rng) < uphill_rate)
-                {
-                    // std::cout << "bad ans accepted(uphill ++): as Random <  " << uphill_rate << "\n";
-                    accept = true;
-                    uphill++;
-                }
-
-                if (accept) // record the best E and use NE for next round
-                {
-                    // printcheck
-                    if (type == 0)
-                        m1_ok++;
-                    else if (type == 1)
-                        m2_ok++;
-                    else if (type == 2)
-                        m3_ok++;
-                    else if (type == 3)
-                        m4_ok++;
-                    //
-                    E = NE;
-                    cost_E = cost_NE;
-                    if (cost_E < cost_Best)
-                    {
-                        // printcheck
-                        // std::cout << "cost are updated " << cost_E << ' ' << cost_Best << "\n";
-                        // printcheck_all(1, &E);
-
-                        Best = E;
-                        cost_Best = cost_E;
-                    }
-                }
-                else
-                {
-                    reject++;
-                }
-
-            } while (uphill < N && MT < 2 * N);
-
-            T = r * T; // temparature reduced
-            uphill_rate = r * uphill_rate;
-            if (timer.overTime())
-                outOfTime = true;
-            // printcheck
-            // std::cout << "-----Per Temp-----current T : " << T << "\n";
-            // std::cout << "reject / uphill/ uphill_rate : " << reject << ' ' << uphill << ' ' << uphill_rate << "\n";
-            // if ((double)reject / MT > 0.95)
-            //     std::cout << "break SA, as reject rate > 95%\n";
-            // else if (T <= epsilon)
-            //     std::cout << "break SA, as T <= epsilon\n";
-            // else if (outOfTime)
-            //     std::cout << "break SA, as outOftime\n";
-
-        } while ((double)reject / MT <= 0.95 && T > epsilon && !outOfTime);
-
-        E = Best;
-        std::pair<bool, double> result;
-        result = getCost(E, alpha, beta, 1, modeofCost);
-        validArea = result.first;
-        cost_Best = result.second;
-        if (validArea)
-        {
-            Best_valid = E;
-            if (cost_Best < cost_Bestvalid)
-            {
-                cost_Bestvalid = cost_Best;
-                Best_valid = E;
-            }
-        }
-        // until finding the valid SA:
-        if (!validArea)
-        {
-            // std::cout << " trying the SA: \n";
-        }
-        double curTime = (clock() - start_time) / (long double)CLOCKS_PER_SEC;
-        if (curTime > this->total_time)
-        {
-            std::cout << "force break !!\n";
-            break;
-        }
-    }
-
-    // get final
-    std::pair<bool, double> final = getCost(Best, alpha, beta, 1, 0);
-    if (!final.first)
-    {
-        final = getCost(Best_valid, alpha, beta, 1, 0);
-    }
-    // printcheck
-    // std::cout << "!!!!!!!!!!!!!!after SA, Best cost / Init Cost:  " << final.second << ' ' << cost_IE << "\n";
-    // if (IE == Best)
-    //     std::cout << "it's the same!!\n";
-    // std::cout << " the final m1,2,3,4:  " << m1 << ' ' << m2 << ' ' << m3 << ' ' << m4 << "\n";
-    // std::cout << " m1_ok, m2_ok, m3_ok, m4_ok: " << m1_ok << ' ' << m2_ok << ' ' << m3_ok << ' ' << m4_ok << "\n";
-    // printcheck_all(1, &Best);
-    // std::cout << "SA finished. Best cost: " << cost_Best << "  Init Cost: " << cost_IE << "\n";
-
-    if (!final.first)
-        return false;
-    else
-        return true;
-}
-
-long long Solver::getWirelength()
-{
-    long long totalWirelen = 0;
-
-    for (auto &net : data->nets)
-    {
-        int minX = INT_MAX, minY = INT_MAX;
-        int maxX = INT_MIN, maxY = INT_MIN;
-
-        for (auto &block : net->blocks)
-        {
-            int x = block->Pcoord.first;
-            int y = block->Pcoord.second;
-
-            minX = std::min(minX, x);
-            minY = std::min(minY, y);
-            maxX = std::max(maxX, x);
-            maxY = std::max(maxY, y);
-        }
-
-        totalWirelen += (maxX - minX) + (maxY - minY);
-    }
-
-    return totalWirelen;
-}
-
-/*print*/
-void Solver::printcheck_all(int type, std::vector<int> *arr)
-{
-    if (arr != nullptr)
-    {
-        switch (type)
-        {
-        case 1:
-            for (auto &e : *arr)
-            {
-                if (e == -1)
-                    std::cout << "V";
-                else if (e == -2)
-                    std::cout << "H";
-                else
-                    std::cout << e;
-            }
-            std::cout << "\n";
-            break;
-        case 2:
-            std::cout << "{ ";
-            for (auto &e : *arr)
-            {
-                std::cout << e << ",";
-            }
-            std::cout << "}\n";
-            break;
-        default:
-            break;
-        }
-    }
-}
-bool Solver::printcheck_BlkOverlap()
-{
-    bool hasOverlap = false;
-    std::vector<Block *> &blocks = data->blocks;
-    for (size_t i = 0; i < blocks.size(); ++i)
-    {
-        const Block *a = blocks[i];
-        int ax1 = a->Bcoord.first;
-        int ay1 = a->Bcoord.second;
-        int ax2 = a->Bcoord.first + a->w_curr;
-        int ay2 = a->Bcoord.second + a->h_curr;
-
-        for (size_t j = i + 1; j < blocks.size(); ++j)
-        {
-            const Block *b = blocks[j];
-            int bx1 = b->Bcoord.first;
-            int by1 = b->Bcoord.second;
-            int bx2 = b->Bcoord.first + b->w_curr;
-            int by2 = b->Bcoord.second + b->h_curr;
-
-            // Check for overlap (AABB)
-            bool x_overlap = ax1 < bx2 && ax2 > bx1;
-            bool y_overlap = ay1 < by2 && ay2 > by1;
-
-            if (x_overlap && y_overlap)
-            {
-                std::cout << " Overlap between block " << a->name
-                          << " and block " << b->name << '\n';
-                hasOverlap = true;
-            }
-        }
-    }
-
-    return hasOverlap;
 }

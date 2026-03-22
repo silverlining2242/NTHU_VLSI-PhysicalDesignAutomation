@@ -1,105 +1,101 @@
 #include "InOutput.hpp"
+#include <algorithm>
 #include <fstream>
 #include <iostream>
-#include <string>
 #include <sstream>
 #include <cmath>
+#include <unordered_map>
 
-void InOutput::parseInputFile(const std::string &filename)
+inline std::string strip(std::string input, std::string chars = " \t\r\n")
 {
-    std::ifstream infile(filename); // infile a object= ifstream infile;  (it auto manage open and close)
+    input.erase(0, input.find_first_not_of(chars));
+    input.erase(input.find_last_not_of(chars) + 1);
+    return input;
+}
+
+std::unordered_map<std::string, Pin *> pinMap;
+
+void Parser::readInput(const std::string &filepath)
+{
+    std::ifstream infile(filepath); // infile a object= ifstream infile;  (it auto manage open and close)
     if (!infile.is_open())
     {
-        std::cerr << "cannot open inputfile\n";
+        std::cerr << "[Error] Cannot open \"" << filepath << "\".\n";
         exit(EXIT_FAILURE);
     }
 
     std::string line;
-    std::string currentTech;
-
     while (std::getline(infile, line))
     {
-        std::istringstream iss(line); // i/ iiss
+        // eliminate redundant row
+        line = strip(line);
+        if (line.empty())
+            continue;
+        // start parsing
+        std::istringstream iss(line);
         std::string word;
         iss >> word;
-        /*read hardblocks info*/
         if (word == "NumHardBlocks")
         {
-            iss >> data->num_blocks;
+            iss >> input->num_blocks;
+            input->blocks.reserve(input->num_blocks); // for optimize
         }
-
         else if (word == "HardBlock")
         {
-            std::string blockName, libName;
-            int w, h;
-            iss >> blockName >> w >> h;
-            data->total_area += w * h;
-            Block *block = new Block(blockName, 1, w, h);
-            data->blocks.push_back(block);
-            blockMap[blockName] = block;
+            std::string name;
+            int width = 0, height = 0;
+            iss >> name >> width >> height;
+            Block *block = new Block(name, width, height);
+            input->total_area += block->width * block->height;
+            input->blocks.emplace_back(block);
+            pinMap.emplace(name, block->pin);
         }
         else if (word == "NumPads")
         {
-            iss >> data->num_pads;
+            iss >> input->num_nets;
+            input->fixedPins.reserve(input->num_nets);
         }
-        /*read pads info: treat as block! use w, h to input x, y*/
         else if (word == "Pad")
         {
-            std::string padName, libName;
-            int x, y;
-            iss >> padName >> x >> y;
-            Block *pad = new Block(padName, 0, x, y);
-            data->pads.push_back(pad);
-            blockMap[padName] = pad;
+            std::string name;
+            int x = 0, y = 0;
+            iss >> name >> x >> y;
+            Pin *pin = new Pin(name, x, y);
+            input->fixedPins.emplace_back(pin);
+            pinMap.emplace(name, pin);
         }
-        /*read nets info*/
         else if (word == "NumNets")
         {
-            iss >> data->num_nets;
+            iss >> input->num_nets;
+            input->nets.reserve(input->num_nets);
         }
         else if (word == "Net")
         {
-            std::string Nname;
+            std::string name;
             int numPins;
-            iss >> Nname >> numPins;
-            Net *net = new Net(Nname, numPins);
-
+            iss >> name >> numPins;
+            Net *net = new Net(name, numPins);
+            //
             for (int i = 0; i < numPins; i++)
             {
                 std::getline(infile, line);
                 std::stringstream blockiss(line);
-                std::string temp, h_pName; // temp = Pin
-                blockiss >> temp >> h_pName;
-                // get pointer from unordered_map
-                //  block = pad or hblock
-                Block *block = blockMap[h_pName];
-                net->blocks.push_back(block);
-                block->nets.push_back(net);
-                block->numNet++;
+                std::string temp, pName; // temp = Pin
+                blockiss >> temp >> pName;
+                Pin *pin = pinMap[pName];
+                net->pins.push_back(pin);
             }
-
-            data->nets.emplace_back(net);
+            input->nets.emplace_back(net);
         }
+        else
+            return;
+        // calc len_area
+        input->len_area = sqrt(input->total_area * (1 + input->deadRatio));
     }
-    // get the len
-    data->len_area = floor(sqrt(data->total_area * (1 + data->deadRatio)));
-    // static_cast<long long>(std::sqrt(data->total_area * (1 + data->deadRatio)));
-
-    /*delete the map to free memory space*/
-    freeInputMapHash();
 }
 
-void InOutput::freeInputMapHash()
+void Parser::writeOutput(const std::string &filepath)
 {
-    // release hash table memory
-    blockMap.clear();
-    blockMap.rehash(0);
-}
-
-void InOutput::WriteOutput(const std::string &filepath)
-{
-    long long totalWL = data->total_wirelen;
-
     std::ofstream fout(filepath);
     if (!fout.is_open())
     {
@@ -107,17 +103,22 @@ void InOutput::WriteOutput(const std::string &filepath)
         exit(EXIT_FAILURE);
     }
 
-    fout << "Wirelength " << totalWL << "\n";
+    fout << "Wirelength " << input->WL_final << "\n";
     fout << "\n";
-    fout << "NumHardBlocks " << data->num_blocks << "\n";
-    for (auto &block : data->blocks)
+    fout << "NumHardBlocks " << input->blocks.size() << "\n";
+    for (auto &block : input->blocks)
     {
-        fout << block->name << " " << block->Bcoord.first << " " << block->Bcoord.second << " " << block->rotate << "\n";
+        fout << block->name << " " << block->x << " " << block->y << " " << block->isRotated << "\n";
     }
 }
-
-void InOutput::printcheck_input()
+//
+void Parser::printcheck_input()
 {
-    std::cout << "after parse check numHBlocks/ pads/ nets/ dead ratio: " << data->blocks.size() << " " << data->pads.size() << " " << data->nets.size() << " " << data->deadRatio << "\n";
-    std::cout << "total area/ len area: " << data->total_area << " " << data->len_area << "\n";
+    std::cout << "------ DESIGN INFORMATION -------\n"
+              << "#block:               " << input->blocks.size() << "\n"
+              << "#fixed-pin:               " << input->fixedPins.size() << "\n"
+              << "#net:                     " << input->nets.size() << "\n"
+              << "Deadspace ratio:          " << input->deadRatio << "\n"
+              << "Floorplan width(height):  " << input->len_area << "\n"
+              << "\n";
 }

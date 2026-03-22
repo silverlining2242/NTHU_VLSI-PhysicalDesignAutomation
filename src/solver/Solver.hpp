@@ -1,48 +1,46 @@
 #pragma once
 #include "../data/Data.hpp"
 #include "../db/Node.hpp"
+#include "../db/Block.hpp"
+#include "../db/Net.hpp"
+#include "../timer.hpp"
+#include <utility>
 #include <vector>
-#include <stack>
 #include <random>
 
-class Node;
 class Solver
 {
-    Data *data; // use pointer to get all input data
-    std::vector<int> E_class;
+    Input *input;
+    Timer &timer;
 
-public:
-    Solver(Data *data) : data(data) {}
-    int total_time = 90;
-    // expression stores id of data->blocks array
-    std::vector<int> getInitialExpression();
-    void setPosition(const std::shared_ptr<Node> &node, size_t choice_id, int x, int y);
-    /*get cost */
-    std::shared_ptr<Node> buildTreePostfix(std::vector<int> &expression); // also get areaChoice of each node
-    int getChoiceIdex(const std::shared_ptr<Node> &root);
-    long long getWirelength();
-    std::pair<bool, double> getCost(std::vector<int> &expression, double alpha, double beta, int print, int mode);
+    std::vector<Node::ptr> blockNodes, cutNodes;
+    int outline;
 
-    /*perturb */
+    std::vector<int> getInitialExpression() const;
+    // mine:
     int getRandomIndex(int size, std::mt19937 &rng, int mode);
     double getRandomNum(std::mt19937 &rng);
-    std::vector<int> perturbOpt(std::vector<int> expression, int type);
-    void perturb(std::vector<int> expression);
     bool isPolish_Ballot(std::vector<int> &expression);
-    //
+    std::vector<int> perturb_mine(std::vector<int> expression, int type);
 
     //
-    void SA_Find(double P, double epsilon, double r, int k, double alpha, double beta, int timeLimit, double uphill_rate, int time_all);
-    bool Simulated_Annealing(std::vector<int> &E_init, double P, double epsilon, double r, int k, double alpha, double beta, int timeLimit, int modeofCost, double uphill_rate);
+    bool isCut(int id) const; // for expression
+    bool isSkewed(const std::vector<int> &expression, size_t idx) const;
+    bool isBallot(const std::vector<int> &expression, size_t idx) const;
+    std::vector<int> perturb(std::vector<int> expression, int type) const;
+    //
+    Node *buildTreePostfix(const std::vector<int> &expression);
+    void setPosition(Node *node, size_t choice, int x, int y);
+    std::pair<bool, int> getCost(const std::vector<int> &expression, bool withWirelength);
+    int getWirelength(const std::vector<int> &expression);
+    std::pair<std::vector<int>, int> simulatedAnnealing(std::vector<int> expression, bool withWirelength, double T_init, double epsilon, double r, int k, double maxRejectRatio);
 
-    void Remedy(std::vector<int> &E_re);
-
-    /*print*/
-    void printcheck_all(int type, std::vector<int> *arr);
-    bool printcheck_BlkOverlap();
+public:
+    Solver(Input *input, Timer &timer); //* create node for tree in advance
+    void floorPlanning(int timeforWL);
 };
 
-enum Type // can convert to int automatically
+enum Type
 {
     H_CUT = -2,
     V_CUT = -1,

@@ -1,57 +1,74 @@
 #include "Node.hpp"
 #include <algorithm>
+#include <limits>
 
-Node::Node(int type, Block *block)
+Node::Choice::Choice() : width(0), height(0), leftChoice(0), rightChoice(0) {}
+
+Node::Choice::Choice(int width_, int height_, int leftChoice_ = 0, int rightChoice_ = 0)
+    : width(width_), height(height_), leftChoice(leftChoice_), rightChoice(rightChoice_) {}
+
+Node::Node() : type(HARDBLOCK), block(nullptr), lchild(nullptr), rchild(nullptr) {}
+
+Node::Node(int type_, Block *block_) : type(type_), block(block_), lchild(nullptr), rchild(nullptr)
 {
-    this->type = type;
-    node_block = (type == 0) ? block : nullptr;
-    if (type == 0) // Block (leaf node)
+    if (block)
     {
-        areaChoices.emplace_back(node_block->w, node_block->h, 0, 0);
-        areaChoices.emplace_back(node_block->h, node_block->w, 0, 0);
+        if (block->width <= block->height)
+        {
+            choices.emplace_back(block->width, block->height);
+            choices.emplace_back(block->height, block->width);
+        }
+        else
+        {
+            choices.emplace_back(block->height, block->width);
+            choices.emplace_back(block->width, block->height);
+        }
     }
 }
 
-void Node::updateNodeChoices()
+void Node::updateChoice()
 {
-    areaChoices.clear();
-    if (type == -1) // V_CUT
+    choices.clear();
+    if (type == HORIZONTAL_CUT)
     {
-        auto cmp = [](const Choice &a, const Choice &b) 
-        { return a.h_Node > b.h_Node; };
-        std::sort(left->areaChoices.begin(), left->areaChoices.end(), cmp);
-        std::sort(right->areaChoices.begin(), right->areaChoices.end(), cmp);
-
-        size_t l = 0, r = 0;
-        while (l < left->areaChoices.size() && r < right->areaChoices.size())
+        auto cmp = [](const Choice &a, const Choice &b) -> bool
         {
-            Node::Choice &l_choice = left->areaChoices[l];
-            Node::Choice &r_choice = right->areaChoices[r];
-            areaChoices.emplace_back(l_choice.w_Node + r_choice.w_Node, std::max(l_choice.h_Node, r_choice.h_Node), l, r);
-            if (l_choice.h_Node >= r_choice.h_Node)
-                ++l;
-            if (l_choice.h_Node <= r_choice.h_Node)
-                ++r;
-        }
-    }
-    else if (type == -2) // H_CUT
-    {
-        auto cmp = [](const Choice &a, const Choice &b) 
-        { return a.w_Node < b.w_Node; }; // descending
-        std::sort(left->areaChoices.begin(), left->areaChoices.end(), cmp);
-        std::sort(right->areaChoices.begin(), right->areaChoices.end(), cmp);
+            return a.width < b.width;
+        };
+        std::sort(lchild->choices.begin(), lchild->choices.end(), cmp);
+        std::sort(rchild->choices.begin(), rchild->choices.end(), cmp);
 
-        int l = int(left->areaChoices.size()) - 1;
-        int r = int(right->areaChoices.size()) - 1;
+        int l = int(lchild->choices.size()) - 1, r = int(rchild->choices.size()) - 1;
         while (l >= 0 && r >= 0)
         {
-            Node::Choice &l_choice = left->areaChoices[l];
-            Node::Choice &r_choice = right->areaChoices[r];
-            areaChoices.emplace_back(std::max(l_choice.w_Node, r_choice.w_Node), l_choice.h_Node + r_choice.h_Node, l, r);
-            if (l_choice.w_Node >= r_choice.w_Node)
+            const Node::Choice &left = lchild->choices[l];
+            const Node::Choice &right = rchild->choices[r];
+            choices.emplace_back(std::max(left.width, right.width), left.height + right.height, l, r);
+            if (left.width >= right.width)
                 --l;
-            if (l_choice.w_Node <= r_choice.w_Node)
+            if (left.width <= right.width)
                 --r;
+        }
+    }
+    else if (type == VERTICAL_CUT)
+    {
+        auto cmp = [](const Choice &a, const Choice &b) -> bool
+        {
+            return a.height > b.height;
+        };
+        std::sort(lchild->choices.begin(), lchild->choices.end(), cmp);
+        std::sort(rchild->choices.begin(), rchild->choices.end(), cmp);
+
+        size_t l = 0, r = 0;
+        while (l < lchild->choices.size() && r < rchild->choices.size())
+        {
+            const Node::Choice &left = lchild->choices[l];
+            const Node::Choice &right = rchild->choices[r];
+            choices.emplace_back(left.width + right.width, std::max(left.height, right.height), l, r);
+            if (left.height >= right.height)
+                ++l;
+            if (left.height <= right.height)
+                ++r;
         }
     }
 }

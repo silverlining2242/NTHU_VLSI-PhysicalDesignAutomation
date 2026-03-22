@@ -1,26 +1,19 @@
 #pragma once
 #include "Data.hpp"
-#include <fstream>
-#include <iostream>
-#include <vector>
+#include "../db/Node.hpp"
+#include "../db/Block.hpp"
+#include "../db/Net.hpp"
+#include <string>
 #include <unordered_set>
 
-class Data; // forward declare
-class InOutput
+class Parser
 {
-    Data *data;
+    Input *input;
 
 public:
-    InOutput(Data *data) : data(data) {};
-    /*input parse*/
-    // key:blk name  value: a pointer to a Block object, **for Net storing cell
-    std::unordered_map<std::string, Block *> blockMap;
-    void parseInputFile(const std::string &filename);
-    void freeInputMapHash(); // free the blockMap
-    
-    /*output write result*/
-    void WriteOutput(std::string const &filepath);
-
-    /*printcheck*/
+    Parser(Input *input) : input(input) {}
+    void readInput(const std::string &filepath);
+    void writeOutput(const std::string &filepath);
+    //
     void printcheck_input();
 };

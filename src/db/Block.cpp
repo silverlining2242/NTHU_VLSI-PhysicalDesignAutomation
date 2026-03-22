@@ -1,16 +1,31 @@
 #include "Block.hpp"
+#include <algorithm>
+#include <limits>
+Block::Block()
+    : width(0), height(0), x(0), y(0), isRotated(false), pin(new Pin(name, x, y)) {}
 
-void Block::rotateBlock()
+Block::Block(const std::string &name_, int width_, int height_)
+    : name(name_), width(width_), height(height_), x(0), y(0), isRotated(false), pin(new Pin(name, x, y)) {}
+
+int Block::currWidth() const
 {
-    std::swap(w_curr, h_curr);
-    rotate = (this->w == w_curr) ? 0 : 1;
+    return (isRotated) ? height : width;
 }
 
-void Block::updateBlock(int w_, int h_, int x, int y)
+int Block::currHeight() const
 {
-    w_curr = w_;
-    h_curr = h_;
-    rotate = (this->w == w_curr) ? 0 : 1;
-    Bcoord = {x, y};
-    Pcoord = {x + w_curr / 2, y + h_curr / 2};
+    return (isRotated) ? width : height;
 }
+
+void Block::update(int width_, int height_, int x_, int y_)
+{
+    x = x_;
+    y = y_;
+    isRotated = (width != width_);
+    pin->x = x_ + width_ / 2;
+    pin->y = y_ + height_ / 2;
+}
+
+Pin::Pin() : x(0), y(0) {}
+
+Pin::Pin(const std::string &name_, int x_, int y_) : name(name_), x(x_), y(y_) {}
